@@ -91,12 +91,19 @@ def _mine(r, asked):
     return answers.known(asked, {k: r[k] for k in ("company", "source", "location")}, answers.load(), settings.load(), profile.load())
 
 
+def _letter(r, asked):
+    """This job's own letter for a text box that asks for one. "In lieu of a cover letter, why us?" does not."""
+    text = tailor.out_dir(r["id"]) / "cover.txt"
+    boxes = [q["key"] for q in asked if q["kind"] == "textarea" and not q["value"] and re.match(r"\W*(?:(?:please )?(?:paste|enter|type|write|add|include) )?(?:your |an? )?(?:optional )?cover letter\b[^?]*$", q["key"], re.I)]
+    return {k: {"value": text.read_text(encoding="utf-8").strip()} for k in boxes if text.exists()}
+
+
 def _auto(page, r):
     """Fill every question that a saved answer settles, and the files. Returns what is done and what is left to answer."""
     up, filled, failed, asked = tailor.files(r["id"]), {}, {}, None
     for _ in range(3):  # an answer can bring up another question
         asked = forms.read(page, options=True)
-        known = {k: v for k, v in _mine(r, asked).items() if k not in filled and k not in failed}
+        known = {k: v for k, v in {**_mine(r, asked), **_letter(r, asked)}.items() if k not in filled and k not in failed}
         if not known and filled:
             break
         got = forms.fill(page, {k: v["value"] for k, v in known.items()}, up)

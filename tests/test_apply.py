@@ -77,6 +77,15 @@ def test_a_place_for_a_letter_is_shown_until_there_is_one(conn, ctx):
     assert [q["key"] for q in apply._auto(page, r)["left"]] == ["Why us?"] and page.evaluate("c.files[0].name") == "Jordan_Rivera_Cover_Letter.pdf"
 
 
+def test_the_letter_of_this_job_goes_in_a_text_box_that_asks_for_one(conn, ctx):
+    page = ctx.new_page()
+    page.set_content("<label for=a>Cover letter (paste it here)</label><textarea id=a></textarea><label for=b>In lieu of a cover letter, why us?</label><textarea id=b></textarea>")
+    job(conn, "g:1", tab=window.tab_id(page))
+    (tailor.out_dir("g:1") / "cover.txt").write_text("Hello Acme team,\n\nI am applying.\n")
+    out = apply._auto(page, conn.execute("SELECT * FROM postings").fetchone())
+    assert page.evaluate("[a.value, b.value]") == ["Hello Acme team,\n\nI am applying.", ""] and [q["key"] for q in out["left"]] == ["In lieu of a cover letter, why us?"]
+
+
 def test_open_refuses_a_job_without_a_resume_and_marks_closed_ones(conn, ctx):
     job(conn, "g:1", "picked")
     (tailor.out_dir("g:1") / "Jordan_Rivera_Resume.pdf").unlink()

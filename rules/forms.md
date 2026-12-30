@@ -10,7 +10,7 @@
 4. More pages: `aa form next '<id>'`, then the same again. On Workday, stop at Review.
 5. `aa form done '<id>'` checks everything and marks the job `filled` or `needs_you`.
 
-To read the page again use `aa form fields '<id>'`. `form open` loads it anew and loses the answers. The resume and the letter attach themselves; when `left` or `filled` shows a place for a letter, build it before you fill that page. A letter that goes in a text box is an answer like any other.
+To read the page again use `aa form fields '<id>'`. `form open` loads it anew and loses the answers. The resume and the letter go in by themselves, the letter also in a text box that asks for one; when `left` or `filled` shows a place for a letter, build it before you fill that page. For another box, such as a message to the team, its text is in `cover.txt` next to the PDF.
 
 ## Answers
 

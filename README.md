@@ -17,7 +17,7 @@ claude
 
 On Windows run `powershell -ExecutionPolicy Bypass -File install.ps1` instead of `sh install.sh`. When the installer says to open a new terminal, do that before you type `claude`.
 
-Now you are in Claude Code. Type `/setup`. It opens the page above, reads your resume, asks for what the resume leaves out, and builds a better one with its score.
+Now you are in Claude Code. Say yes when it asks whether you trust this folder, then type `/setup`. It opens the page above, reads your resume, asks for what the resume leaves out, and builds a better one with its score.
 
 | Then type | to |
 |---|---|

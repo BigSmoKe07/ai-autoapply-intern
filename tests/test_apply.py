@@ -45,7 +45,9 @@ def test_open_fill_done(conn, ctx):
     assert out["status"] == "needs_you" and "Why us?" in out["note"] and "First Name" not in out["note"]
     page = window.find(ctx, conn.execute("SELECT tab FROM postings").fetchone()[0])
     assert page.evaluate("window.sent || 0") == 0
-    apply.fill(conn, ctx, "g:1", {"Need a visa?": "No", "I have read the terms": True, "Why us?": "x", "School": "State University of Lakeside North"})
+    out = apply.fill(conn, ctx, "g:1", {"I have read the terms": True, "Why us?": "x", "School": "State University of Lakeside North"})
+    assert list(out["failed"]) == ["I have read the terms"] and "I have read the terms" in apply.done(conn, ctx, "g:1")["note"]  # a consent is the user's
+    page.check("#t")
     assert apply.done(conn, ctx, "g:1")["status"] == "filled"
     kept = json.loads((tailor.out_dir("g:1") / "answers.json").read_text())
     assert ["Why us?", "x"] in next(iter(kept.values())) and (tailor.out_dir("g:1") / "form.png").exists()
@@ -53,12 +55,15 @@ def test_open_fill_done(conn, ctx):
 
 def test_the_ai_cannot_answer_a_legal_question_the_user_left_open(conn, ctx, home):
     saved = json.loads((home / "answers.json").read_text())
-    (home / "answers.json").write_text(json.dumps({k: v for k, v in saved.items() if k not in ("work_now", "sponsor", "sponsor_named", "work_without", "us_person")}))
+    (home / "answers.json").write_text(json.dumps({k: v for k, v in saved.items() if k not in ("work_now", "sponsor", "sponsor_named", "work_without", "us_person", "race")}))
     job(conn, "g:1")
     apply.open_(conn, ctx, "g:1", OPEN)
-    out = apply.fill(conn, ctx, "g:1", {"Need a visa?": "No", "Why us?": "x"})
-    assert "the user answers it" in out["failed"]["Need a visa?"] and "Need a visa?" in apply.done(conn, ctx, "g:1")["note"]
-    assert not ctx.pages[-1].evaluate("document.querySelectorAll('[name=v]:checked').length")
+    tab = ctx.pages[-1]
+    tab.evaluate("more.hidden = true")
+    out = apply.fill(conn, ctx, "g:1", {"Need a visa?": "No", "Why us?": "x", "Hispanic or Latino?": "Yes", "Race": "Asian"})  # race is not on the page yet
+    assert set(out["failed"]) == {"Need a visa?", "Race"} and "the user answers it" in out["failed"]["Race"] and "Need a visa?" in apply.done(conn, ctx, "g:1")["note"]
+    assert out["chose"] == {"Hispanic or Latino?": "No"}  # the saved answer, not the one that was sent
+    assert tab.evaluate("[document.querySelectorAll('[name=v]:checked').length, r.selectedIndex, document.querySelector('[name=h]').checked]") == [0, 0, True]
 
 
 def test_a_place_for_a_letter_is_shown_until_there_is_one(conn, ctx):

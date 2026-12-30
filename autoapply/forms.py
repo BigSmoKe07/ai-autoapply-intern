@@ -195,12 +195,12 @@ READ = r"""() => {
 
 
 def read(page, options=False):
-    """Fields as [{n, key, kind, options, required, value}]. options=True also opens each list to read its choices."""
+    """Fields as [{n, key, kind, options, required, value}]. options=True also opens each list to read its choices; given some keys, only their lists."""
     fields = page.evaluate(READ)
     if options:
         with _no_submit(page):  # some lists open from a type=submit button
             for q in fields:
-                if q["kind"] in ("combobox", "listbox", "prompt", "select2") and not q["value"]:
+                if q["kind"] in ("combobox", "listbox", "prompt", "select2") and not q["value"] and (options is True or q["key"] in options):
                     try:
                         _el(page, q).click(timeout=3000)
                         page.wait_for_timeout(400)

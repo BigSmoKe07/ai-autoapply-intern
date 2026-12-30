@@ -14,6 +14,7 @@ NEXT = ("next", "continue", "save and continue", "save & continue")
 VERIFY = "Workday wants the account confirmed by email"
 WHY = {"verify": VERIFY, "exists": "an account exists and the saved password does not open it", "stuck": "the sign-in page did not look as expected"}
 UNCLEAR = "Submit was pressed but no confirmation showed; look at the tab before you do anything else"
+OWN = "a legal or personal question, a consent or a signature that no saved answer settles; the user answers it, in the tab or on the setup page"
 DONE = re.compile(r"application (?:has been |was )(?:successfully )?(?:submitted|received)|(?:^|\n)\W*application (?:submitted|received)\W*(?:\n|$)|thank(?:s| you) for (?:applying|your application|submitting)"
                   r"|we(?:'ve| have) received your application|successfully (?:submitted|applied)", re.I)
 
@@ -62,13 +63,17 @@ def _note_answers(page, id):
     return kept
 
 
+def _mine(r, asked):
+    """What the user saved for these questions."""
+    return answers.known(asked, {k: r[k] for k in ("company", "source", "location")}, answers.load(), settings.load(), profile.load())
+
+
 def _auto(page, r):
     """Fill every question that a saved answer settles, and the files. Returns what is done and what is left to answer."""
     up, filled, failed, asked = tailor.files(r["id"]), {}, {}, None
-    p, st, a = profile.load(), settings.load(), answers.load()
     for _ in range(3):  # an answer can bring up another question
         asked = forms.read(page, options=True)
-        known = {k: v for k, v in answers.known(asked, {"company": r["company"], "source": r["source"]}, a, st, p).items() if k not in filled and k not in failed}
+        known = {k: v for k, v in _mine(r, asked).items() if k not in filled and k not in failed}
         if not known and filled:
             break
         got = forms.fill(page, {k: v["value"] for k, v in known.items()}, up)
@@ -144,14 +149,18 @@ def fields(conn, ctx, id):
 
 
 def fill(conn, ctx, id, given):
-    """Put in answers: {the question exactly as listed: text, or a list for several boxes, or true for one box}."""
-    page = _tab(conn, ctx, id)
+    """Put in answers: {the question exactly as listed: text, or a list for several boxes, or true for one box}.
+    A legal or personal question, a consent and a signature take only what the user saved, whatever is given here."""
+    page, r, st = _tab(conn, ctx, id), db.row(conn, id), settings.load()
     conn.execute("UPDATE postings SET approved=NULL WHERE id=?", (id,))
     conn.commit()
-    saved = answers.load()
-    own = {k: "a legal or personal question without a saved answer; the user answers it, in the tab or on the setup page" for k in given if answers.withheld(k, saved)}
-    out = forms.fill(page, {k: v for k, v in given.items() if k not in own}, {} if workday.step(page) else tailor.files(id))
-    out["failed"] = {**out["failed"], **own}
+    asked = [{**q, "value": ""} for q in forms.read(page, options=given) if q["key"] in given]
+    asked += [{"key": k, "kind": "text", "options": [], "required": False, "value": ""} for k in given if k not in {q["key"] for q in asked}]  # one that another answer brings up
+    mine, guarded = _mine(r, asked), {q["key"] for q in asked if answers.protected(q, st, r["company"])}
+    own = {k: mine[k]["value"] for k in guarded if k in mine}
+    out = forms.fill(page, {k: own.get(k, v) for k, v in given.items() if k in own or k not in guarded}, {} if workday.step(page) else tailor.files(id))
+    out["chose"] = {**{k: v for k, v in own.items() if v != given[k]}, **out["chose"]}
+    out["failed"] = {**out["failed"], **dict.fromkeys(guarded - own.keys(), OWN)}
     _note_answers(page, id)
     return {"id": id, **out}
 

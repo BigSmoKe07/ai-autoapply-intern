@@ -5,7 +5,8 @@ or whose options do not clearly hold the answer, is left open for the AI or the 
 import re
 from datetime import date
 
-from autoapply import paths
+from autoapply import legal, paths
+from autoapply.legal import norm
 
 DECLINE = "Decline to answer"
 MONTHS = "January February March April May June July August September October November December".split()
@@ -25,33 +26,23 @@ _DECLINED = re.compile(r"decline|prefer not|rather not|(don'?t|do not) (wish|wan
 _VET_NO = re.compile(r"^no\b|(am|was) not a|not a (protected )?veteran|never served", re.I)
 _VET_YES = re.compile(r"^yes\b|identify as one or more|^i am a|^i'm a", re.I)
 _HERE = re.compile(r"\b(for|with|by) us\b|\bour (company|organi[sz]ation|team)\b|\bthis (company|organi[sz]ation|employer)\b|\b(employee|intern) (of|at) (the|this|our) company\b|\bworked here\b")
-_ELSEWHERE = re.compile(r"\b(canada|united kingdom|uk|germany|india|ireland|singapore|australia|france|netherlands|switzerland|japan|mexico|brazil|poland|spain|israel|china|sweden)\b")
-_NAMED = re.compile(r"\b(f-?1|cpt|opt)\b")  # calls a student's own work permission a kind of sponsorship
-_US = re.compile(r"\b(us|usa|united states)\b")
+_PERSONAL = re.compile(r"\brace\b(?! condition)|racial|ethnic|gender|\bsex\b|sexual|lgbt|queer|disabilit|disabled|veteran|armed forces|military|hispanic|latin[oax]\b|pronouns?\b|religio|marital|pregnan"
+                       r"|date of birth|birth ?(?:date|day)|\bdob\b|social security|\bssn\b|passport|driver'?s? licen|vaccin")
+_PERSONAL_OPTION = re.compile(r"^(?:male|female|man|woman|white|asian|hispanic|black or african)\b|protected veteran|have a disability")
+_AGREE = re.compile(r"agree|consent|acknowledg|certif|confirm|privacy|terms|accurate|have read|understand|attest|accept", re.I)  # on a single box
+_VOUCH = re.compile(r"\b(?:i|you|we) (?:hereby |do |also )?(?:agree|consent|acknowledge|certify|confirm|understand|attest|accept|authori[sz]e)\b|\bhave read\b|acknowledg"
+                    r"|\bby (?:checking|clicking|submitting|signing|selecting|typing)\b|privacy (?:policy|notice|statement)|terms (?:and conditions|of (?:use|service))", re.I)
 
 # Asks for more than a known answer: "If yes, which visa?"
 _DETAIL = re.compile(r"^if\b|if (yes|so|you (answered|selected|chose))|(please|kindly) (explain|describe|elaborate|specify(?! the gpa)|provide (more|additional|details))|(which|what) (type|kind) of (visa|sponsor)")
 _CHOICES = ("radio", "select", "buttons", "checkbox", "listbox", "combobox", "prompt", "select2")
 
-# First match wins, so the narrow ones come first. (question id, the label holds this, but not this)
+# First match wins, so the narrow ones come first. (question id, the label holds this, but not this). Legal questions are in legal.py.
 RULES = [(i, re.compile(a), re.compile(b) if b else None) for i, a, b in (
     ("sms", r"\bsms\b|text messag|whatsapp", None),
     ("marketing", r"talent (community|network|pool)|newsletter|marketing (email|commun)|job alerts|(future|other) (job )?(opportunities|openings).*(contact|email|notif|consider)", None),
     ("phone_type", r"phone (device )?type|type of phone|device type", None),
     ("", r"phone extension|extension$|country (phone )?code|alternat\w+ (e-?mail|phone)|secondary (e-?mail|phone)|address line ?[23]", None),
-    ("sanctioned", r"(citizen|national|resident|located|countr).*(cuba|north korea|syria)|(cuba|north korea|syria).*(citizen|national|resident|located|countr)", r"^what is your|select\.\.\."),
-    ("us_person", r"(citizen|national)\b.*(permanent resident|refugee|asyl)|\bus person\b|export (control|administration|license)", None),
-    ("clearance", r"security clearance", r"able to obtain|eligible (for|to)|willing"),
-    ("work_without", r"(authori[sz]ed|eligible|able|right|permitted).*without.*(sponsor|visa)", None),
-    ("sponsor", r"sponsor|immigration (assist|support|petition|case)|(file|submit).{0,40}(petition|application).{0,80}(immigration|visa)|(require|need).*\bvisa\b", r"opt (in|out)"),
-    ("work_whole", r"authori[sz]ed.*work.*(full|entire|whole) (duration|length|term)", None),
-    ("work_any", r"(authori[sz]ed|eligible|right|permitted).*work.*\b(any|all) employers?|work.*\b(any|all) employers?", None),
-    ("work_now", r"(authori[sz]ed|eligible|legal right|right|permitted|legally able) (to|for) (legally |lawfully )?(work|be employed|employment)|work authori[sz]ation|authori[sz]ed to (legally |lawfully )?work", r"which|what|status|type"),
-    ("adult", r"(at least|over|are you) (the age of )?18|18 years|legal (working )?age", None),
-    ("background_check", r"background (check|screen|investigation)", None),
-    ("drug_test", r"drug (test|screen)", None),
-    ("noncompete", r"non-?\s?compete|non-?\s?solicit|restrictive covenant|agreement.*(restrict|limit|prevent)", None),
-    ("relatives", r"relatives?\b|family members?|related to (any|a current|someone)", None),
     ("worked_here", r"(previously|ever|currently|formerly|past).{0,45}\b(work(ed)? (at|for|with|in)|been employed|employed (at|by|with)|an? employee)|\b(work(ed)?|employed) .{0,60}(before|previously|in the past)\b|former (employee|intern)|^have you (worked|interned|been employed) (at|for|with|by)\b",
      r"visa|sponsor|authori|relevant|experience|interview|competitor|government"),
     ("transport", r"reliable (means of )?transport", None),
@@ -106,16 +97,10 @@ RULES = [(i, re.compile(a), re.compile(b) if b else None) for i, a, b in (
     ("city_state", r"^(current |your |home |candidate )*location( \(city\))?$|where are you (currently |presently )?(based|located|living)|current(ly)? (location|city and state|residence|reside)|city and state|city, state|where do you (currently )?(live|reside)|what is your (current )?location", r"^(do|are|will|is) |select\.\.\."),
     ("current_company", r"^(your )?current (company|employer|organi[sz]ation)( name)?$", None),
     ("current_title", r"^(your )?current (job )?(title|position|role)$", None),
-    ("city", r"^(current |your |home )*(city|town)\b|city (of residence|where you)", None),
-    ("state", r"^(current |your |home )*(state|province|region)\b|state (of residence|where you)|(what|which) (will be your )?state\b", r"statement"),
-    ("country", r"^(current |your |home )*country( of residence)?( ?/ ?region)?\b|country where you", r"authori|work"),
+    ("city", r"^(current |your |home )*(city|town)\b|city (of residence|where you)", r"birth"),
+    ("state", r"^(current |your |home )*(state|province|region)\b|state (of residence|where you)|(what|which) (will be your )?state\b", r"statement|birth|issu"),
+    ("country", r"^(current |your |home )*country( of residence)?( ?/ ?region)?\b|country where you", r"authori|work|birth|origin|issu"),
 )]
-
-
-def norm(label):
-    t = label.replace("’", "'").lower()
-    t = re.sub(r"\bu\.\s?s\.\s?(a\.?)?", "us ", t)
-    return re.sub(r"\s+", " ", re.sub(r"[*✱?:]+|\(optional\)|\(required\)", " ", t)).strip()
 
 
 def rule(label):
@@ -126,26 +111,16 @@ def rule(label):
     return next((i for i, a, b in RULES if a.search(t) and not (b and b.search(t))), None) or None
 
 
-# Legal and voluntary questions: only the user's own saved answer counts, never what an AI concludes from other facts.
-_OWN = {"sanctioned", "us_person", "clearance", "work_without", "sponsor", "sponsor_named", "work_any", "work_now", "adult", "background_check", "drug_test", "noncompete", "relatives",
-        "hispanic", "race", "transgender", "orientation", "pronouns", "gender", "veteran", "disability"}
-_TOPICS = [(re.compile(p), ids) for p, ids in (
-    (r"sponsor|\bvisas?\b|immigration|(authori[sz]\w*|eligib\w*|right|permi\w+) to (legally |lawfully )?work|work (authori[sz]ation|permit|eligibility)|citizen|permanent resident|green card|\bus person\b|export control",
-     ("work_now", "sponsor", "sponsor_named", "work_without", "work_any", "us_person")),
-    (r"clearance", ("clearance",)), (r"convict|felon|criminal|misdemeanou?r|\barrest", ()), (r"\brace\b(?! condition)|racial|ethnic", ("race",)), (r"gender|\bsex\b", ("gender",)),
-    (r"disabilit", ("disability",)), (r"veteran", ("veteran",)), (r"hispanic|latin[oax]\b", ("hispanic",)), (r"sexual orientation|lgbt", ("orientation",)), (r"pronouns?\b", ("pronouns",)))]
+def _consent(q):
+    """Makes the user agree to something or vouch for it."""
+    return bool((_AGREE if len(q["options"]) == 1 else _VOUCH).search(" ".join([q["key"], *q["options"]])))
 
 
-def withheld(label, a):
-    """True for a legal or voluntary question the user has not answered at setup: then it is theirs alone."""
-    i, t = rule(label), norm(label)
-    if i == "sponsor" and _NAMED.search(t):
-        i = "sponsor_named"
-    if i == "work_whole":
-        i = "work_without"
-    if i in _OWN:
-        return not a.get(i)
-    return any(p.search(t) and not any(a.get(x) for x in ids) for p, ids in _TOPICS)
+def protected(q, st, company=""):
+    """A legal or personal question, a consent or a signature: only what the user saved may go in, never what an AI worked out."""
+    text = norm(re.sub(re.escape(company), " ", q["key"], flags=re.I) if company else q["key"])  # "Why Visa?" is no visa question
+    return bool(legal.ABOUT.search(text) or _PERSONAL.search(text) or any(legal.ABOUT.search(o) or _PERSONAL_OPTION.search(o) for o in map(norm, q["options"]))
+                or rule(q["key"]) in ("sms", "marketing", "signature") or _consent(q) and not st["terms_boxes"])
 
 
 def load():
@@ -171,7 +146,7 @@ def fit(options, value):
     for v in (value, *SAME.get(value, ())):
         v = v.casefold()
         whole = re.compile(rf"(?<!\w){re.escape(v)}(?!\w)")
-        tests = (lambda o, v=v: o == v, lambda o, v=v, w=whole: o.startswith(v) and w.search(o), whole.search)
+        tests = (lambda o, v=v: o == v, whole.match, whole.search)
         for test in tests[:2] if v in ("yes", "no") else tests:  # "No, but yes later" holds a yes and means no
             hit = only(test)
             if hit is not None:
@@ -234,15 +209,6 @@ def _answer(i, field, a, st, profile, job):
     """The saved answer to known question i for this field: a value, several to try in turn, or None to leave it open."""
     t, options = norm(field["key"]), field["options"]
     get = lambda k: a.get(k) or None
-    if i in ("work_now", "work_any", "work_without", "work_whole") and (_ELSEWHERE.search(t) or _US.search(t) and st["where"] != "United States"):
-        return None
-    if i == "sponsor":
-        if _NAMED.search(t):
-            return get("sponsor_named")
-        later = "future" in t or "someday" in t or "any time" in t
-        return get("sponsor") if get("sponsor") == "No" or later else None  # "do you need it now?" differs from "ever"
-    if i == "work_whole":  # a visa can end before the job does
-        return "Yes" if get("work_without") == "Yes" else None
     if i == "full_name":
         return " ".join(filter(None, (get("first_name"), get("last_name")))) or None
     if i == "preferred_name":
@@ -295,11 +261,6 @@ def _answer(i, field, a, st, profile, job):
         return hits[0] if len(hits) == 1 else None
     if i == "lgbtq":
         return DECLINE if DECLINE in (get("orientation"), get("transgender")) else None
-    if i == "relatives":
-        names = [x.strip().casefold() for x in (get("relatives") or "").split(",") if x.strip()]
-        if not names or not job:
-            return None
-        return "No" if names == ["none"] or job["company"].casefold() not in names else "Yes"
     if i == "worked_here":  # "Have you worked with Python?" is another question: it must name this employer
         if not job or not profile or not (job["company"].casefold().split()[0] in t or _HERE.search(t)):
             return None
@@ -329,11 +290,24 @@ def known(fields, job=None, answers=None, settings=None, profile=None):
         if f["kind"] == "file" or f["value"]:
             continue
         i, options = rule(f["key"]), f["options"]
-        if f["kind"] == "checkbox" and len(options) == 1:  # one box is a consent, whatever it mentions
-            if i in ("sms", "marketing") and a.get(i) == "Yes":
-                out[f["key"]] = {"value": True, "from": i}
-            elif f["required"] and st["terms_boxes"] and re.search(r"agree|consent|acknowledg|certif|confirm|privacy|terms|accurate|have read|understand", f"{f['key']} {options[0]}", re.I) and i not in ("sms", "marketing"):
-                out[f["key"]] = {"value": True, "from": "terms_boxes"}
+        ranges = options and f["kind"] in _CHOICES
+        box = f["kind"] == "checkbox"
+        if ranges and len(options) == 1 and (box or _consent(f)):  # one box is a consent, whatever it mentions
+            text = norm(f"{f['key']} {options[0]}")
+            if i in ("sms", "marketing"):
+                ok = a.get(i) == "Yes" and i
+            else:  # but never one that states a legal fact about the user
+                ok = f["required"] and st["terms_boxes"] and _consent(f) and not legal.ABOUT.search(text) and "terms_boxes"
+            if ok:
+                out[f["key"]] = {"value": True if box else options[0], "from": ok}
+            continue
+        if legal.about(f["key"]):
+            i, value = (f["kind"] not in _CHOICES or options) and legal.answer(f["key"], options if ranges else [], a, st, job) or (None, None)
+            if ranges and value in ("Yes", "No"):
+                value = fit(options, value)
+                value = value if value and legal.backed(value, a) else None
+            if value and (ranges or value != "Yes" or not re.search(r"\bif (?:yes|so)\b|explain|describe|detail", norm(f["key"]))):  # a text box that wants the story too
+                out[f["key"]] = {"value": value, "from": i}
             continue
         if i == "grad" and re.match(r"end date", norm(f["key"])) and keys & {"Company name", "Company", "Title", "Job title"}:
             continue  # the dates of a job, not of a school
@@ -342,7 +316,6 @@ def known(fields, job=None, answers=None, settings=None, profile=None):
             continue
         if not i:
             continue
-        ranges = options and f["kind"] in _CHOICES
         if i in ("gpa", "hours") and ranges:
             value = fit_number(options, a.get(i))
         else:

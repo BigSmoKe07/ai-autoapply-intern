@@ -64,11 +64,11 @@ You choose on the setup page.
 
 The forms wait in a browser window of the tool's own, so sign in to job sites there. Keep it open, because closing it loses the forms. After 7 days a form nobody submitted is closed, and the today page lists it.
 
-A legal question you did not answer stays open for you, and so does a CAPTCHA. The tool presses Submit at most once per job.
+A legal question that no saved answer settles stays open for you, and so does a CAPTCHA. The tool presses Submit at most once per job.
 
 ## What it asks once
 
-Applications ask the same things again and again, so the setup page asks 93 questions in 11 groups: contact, education, work permission, availability, background checks, voluntary questions, pay and consent boxes, your stories, what to look for, messages, and how far the tool may go. 15 are needed. What you skip is left for you on the form.
+Applications ask the same things again and again, so the setup page asks 94 questions in 11 groups: contact, education, work permission, availability, background checks, voluntary questions, pay and consent boxes, your stories, what to look for, messages, and how far the tool may go. 15 are needed. What you skip is left for you on the form.
 
 ## Messages to people
 

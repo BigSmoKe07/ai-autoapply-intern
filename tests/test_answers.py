@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from autoapply import answers, paths, profile, settings
+from autoapply import answers, legal, paths, profile, settings
 from tests.conftest import ANSWERS, ROOT
 
 JOB = {"company": "Acme", "source": "list"}
@@ -39,40 +39,88 @@ def test_common_questions(label, options, want):
     assert ask(label, options) == want
 
 
-@pytest.mark.parametrize("label, saved, want", [
-    ("Are you legally authorized to work in the United States?", {}, "Yes"),
-    ("Are you legally authorized to work in the U.S.?", {"work_now": ""}, None),
-    ("Are you legally authorized to work in Canada?", {}, None),
-    ("Are you authorized to work in the US without sponsorship?", {"work_without": "No"}, "No"),
-    ("Will you now or in the future require visa sponsorship?", {"sponsor": "Yes"}, "Yes"),
-    ("Will you now or in the future require visa sponsorship?", {}, "No"),
-    ("Do you now require sponsorship to work in the United States?", {"sponsor": "Yes"}, None),  # needing it later is not needing it now
-    ("Do you now require sponsorship to work in the United States?", {}, "No"),
-    ("Will you now or in the future require sponsorship (e.g. H-1B, F-1 OPT)?", {"sponsor_named": ""}, None),
-    ("Will you be authorized to work in the US for the full duration of the internship?", {"work_without": "No"}, None),
-    ("Will you be authorized to work in the US for the full duration of the internship?", {}, "Yes"),
-    ("If yes, please describe the visa sponsorship you need", {}, None),
-    ("What type of work authorization do you hold?", {}, None),
-    ("Are you a U.S. citizen, national, lawful permanent resident, refugee or asylee?", {"us_person": "No"}, "No"),
-    ("Are you a citizen or resident of Cuba, Iran, North Korea or Syria?", {}, None),
-    ("Do you hold an active security clearance?", {}, None)])
-def test_legal_questions_are_answered_only_when_the_same_question_was(label, saved, want):
-    assert ask(label, YN, **saved) == want
+CITIZEN = {"work_now": "Yes", "sponsor": "No", "sponsor_named": "No", "work_without": "Yes", "work_any": "Yes", "us_person": "Yes", "citizenship": "US citizen",
+           "sanctioned": "No", "clearance": "No", "background_check": "Yes", "drug_test": "No", "noncompete": "No"}
+STUDENT = {**CITIZEN, "sponsor": "Yes", "sponsor_named": "Yes", "work_without": "No", "work_any": "No", "us_person": "No", "citizenship": "None of these"}  # on F-1, with CPT
 
 
-@pytest.mark.parametrize("label, id", [
-    ("Will you now or in the future require visa sponsorship?", "sponsor"), ("Will you require sponsorship, for example F-1 OPT?", "sponsor_named"), ("Are you legally authorized to work in the United States?", "work_now"),
-    ("Will you be authorized to work for the full duration of the internship?", "work_without"), ("Are you a U.S. citizen, national, permanent resident, refugee or asylee?", "us_person"),
-    ("Do you hold an active security clearance?", "clearance"), ("Gender", "gender"), ("Race", "race"), ("Veteran status", "veteran"), ("Do you have a disability?", "disability"), ("Pronouns", "pronouns")])
-def test_a_legal_or_personal_question_is_the_users_until_it_is_answered(label, id):
-    assert answers.withheld(label, {**ANSWERS, id: ""}) and not answers.withheld(label, {**ANSWERS, id: "No"})
+@pytest.mark.parametrize("label, citizen, student", [
+    ("Are you legally authorized to work in the United States?", "Yes", "Yes"),
+    ("Are you presently authorized under U.S. immigration laws to work for Acme?", "Yes", "Yes"),
+    ("We cannot provide visa sponsorship. Are you legally authorised to work in the US?", "Yes", "Yes"),
+    ("Do you have the unrestricted right to work in the United States?", "Yes", "No"),
+    ("Are you authorized to work in the US for any U.S. employer, now and in the future?", "Yes", "No"),
+    ("Are you authorized to work in the US without sponsorship?", "Yes", None),  # today, or later too?
+    ("Can you work in the US without requiring Acme to sponsor you now or in the future (e.g., H-1B)?", "Yes", "No"),
+    ("Will you be authorized to work in the US for the full duration of the internship?", "Yes", None),
+    ("Are you authorized to work in the US and able to work from our Austin office?", None, None),
+    ("Are you able to work full time and authorized to work in the US?", None, None),
+    ("Are you not authorized to work in the US?", None, None), ("Is your work authorization in the US limited in any way?", None, None),
+    ("Do you have the right to work in the US without any time limit?", "Yes", "No"),
+    ("Are you legally authorized to work in Canada?", None, None),
+    ("Do you have the right to work in London, without sponsorship?", None, None),
+    ("For each location you selected, do you have the legal right to work there?", None, None),
+    ("What type of work authorization do you hold?", None, None),
+    ("Will you now or in the future require sponsorship for employment visa status (e.g., H-1B)?", "No", "Yes"),
+    ("Do you now require sponsorship to work in the United States?", "No", None),  # needing it later is not needing it now
+    ("Do you currently require sponsorship (such as H-1B or F-1 CPT)?", "No", "Yes"),
+    ("You must be a U.S. citizen, green card holder, refugee or asylee. Do you require visa sponsorship now or in the future?", "No", "Yes"),
+    ("Will you now or in the future require sponsorship to work in the UK?", None, None),
+    ("Will you not require sponsorship?", None, None),
+    ("I understand that Acme does not sponsor visas", None, None),
+    ("Are you authorized to work in the US? Will you now or in the future require sponsorship?", None, "Yes"),  # both are yes for one, not for the other
+    ("If yes, please describe the visa sponsorship you need", None, None),
+    ("Are you a U.S. citizen, national, lawful permanent resident, refugee or asylee?", "Yes", "No"),
+    ("Are you a U.S. Person as defined by the ITAR requirements above?", "Yes", "No"),
+    ("Applicants must be a U.S. citizen, permanent resident or refugee. Do you meet these criteria?", "Yes", None),
+    ("Are you a U.S. citizen?", "Yes", "No"), ("Are you a U.S. citizen or green card holder?", "Yes", "No"),
+    ("Is a U.S. Person status required for your current job?", None, None), ("Are you a U.S. citizen, or do you require a visa?", None, None),
+    ("Are you a foreign national?", None, None), ("Are you a citizen of any other country?", None, None), ("Do you require an export license?", None, None),
+    ("Are you a citizen or resident of Cuba, Iran, North Korea or Syria?", "No", "No"),
+    ("Will you be located outside Cuba, Iran, North Korea and Syria?", None, None),
+    ("Are you a citizen of China, Cuba, Iran, North Korea, Russia or Syria?", None, None),  # setup did not ask about two of these
+    ("Do you hold an active U.S. security clearance?", "No", "No"), ("Are you able to obtain a security clearance?", None, None),
+    ("Are you 18 years of age or older?", "Yes", "Yes"), ("Are you under 18 years of age?", None, None),
+    ("Do you consent to a background check and a credit check?", None, None),
+    ("Are you willing to undergo a background check?", "Yes", "Yes"), ("Are you willing to undergo a background check and a drug test?", "No", "No"),
+    ("Would a background check show a felony conviction?", None, None), ("Have you ever failed a drug test?", None, None),
+    ("Are you subject to a non-compete agreement?", "No", "No"), ("Would you sign a non-compete agreement?", None, None), ("Have you signed a confidentiality agreement with an employer?", None, None),
+    ("Do you have a relative who works at Acme?", "No", "No"), ("Is any family member working for the government?", None, None)])
+def test_a_legal_question_is_answered_only_in_plain_words(label, citizen, student):
+    assert ask(label, YN, **CITIZEN) == citizen and ask(label, YN, **STUDENT) == student
+    assert ask(label, YN, **dict.fromkeys(CITIZEN, ""), adult="", relatives="") is None  # nothing saved, nothing said
 
 
-def test_only_legal_and_personal_questions_are_withheld():
-    for label in ("Have you ever been convicted of a felony?", "Do you have a criminal record?"):  # setup never asks this
-        assert answers.withheld(label, ANSWERS)
-    for label in ("Why us?", "How would you find a race condition?", "Can you attend orientation on June 1?", "What is your major?", "School"):
-        assert not answers.withheld(label, {})
+def test_an_option_that_says_more_than_yes_needs_all_of_it_saved():
+    label, options = "Are you authorized to work in the country of this job?", ["Yes, I am authorized to work in this country for any employer", "No, I am not", "Only for my present employer"]
+    assert ask(label, options, **CITIZEN) == options[0] and ask(label, options, **STUDENT) is None
+    assert ask(label, ["Yes, and I will require sponsorship", "No"], **CITIZEN) is None
+    label, options = "Will you now or in the future require sponsorship?", ["No, I am a US citizen or green card holder", "Yes, now", "Yes, in the future"]
+    assert ask(label, options, **CITIZEN) == options[0] and ask(label, options, **{**CITIZEN, "citizenship": ""}) is None and ask(label, options, **STUDENT) is None
+    assert ask("Are you subject to a non-compete? If yes, please explain.", **CITIZEN) == "No" and ask("Are you subject to a non-compete? If yes, please explain.", noncompete="Yes") is None
+
+
+def test_a_list_of_citizenships_gets_the_users_own():
+    options = ["1) U.S. citizen or national of the United States", "2) U.S. lawful permanent resident", "3) Refugee under 8 U.S.C. 1157", "4) Asylee under 8 U.S.C. 1158", "None of the above"]
+    assert [ask("Citizenship Status", options, citizenship=c) for c in ("US citizen", "Green card holder", "Refugee", "Asylee", "None of these")] == options
+    assert ask("Citizenship Status", options) is None and ask("Citizenship Status", ["US citizen", "Dual citizen, US and other"], citizenship="Green card holder") is None
+    assert list(legal.STATUS) == answers.questions()["citizenship"]["options"]
+
+
+def test_saved_work_answers_are_for_one_country():
+    label = "Are you authorized to work in the country where this job is?"
+    assert ask(label, YN) == "Yes" and ask(label, YN, job={**JOB, "location": "Toronto, Canada"}) is None
+    assert ask("Are you authorized to work where you live now?", YN, country="Canada") is None and ask("Are you authorized to work in the country where you live?", YN, country="Canada") is None
+    assert [ask(f"Are you legally authorized to work in {c}?", YN, st={"where": "Canada"}) for c in ("Canada", "the United States", "the UK")] == ["Yes", None, None]
+
+
+def test_legal_and_personal_questions_take_only_the_users_own_answer():
+    st, q = settings.defaults(), lambda key, *options: {"key": key, "kind": "radio" if options else "text", "options": list(options)}
+    for label in ("Will you require visa sponsorship?", "Work authorization", "What is your nationality?", "Do you hold a clearance?", "Have you ever been convicted of a felony?", "Do you have a criminal record?", "Gender", "Race", "Veteran status",
+                  "Do you have a disability?", "Pronouns", "Date of birth", "Have you ever been terminated by an employer?", "May we text you by SMS?", "Signature"):
+        assert answers.protected(q(label), st), label
+    for label in ("Why us?", "How would you find a race condition?", "Can you attend orientation on June 1?", "What is your major?", "School", "Do you have any AWS certifications?", "Can you work in our office three days a week?", "Are you 100% confident in Python?"):
+        assert not answers.protected(q(label), st), label
     assert ask("How would you find a race condition?") is None and ask("Can you attend orientation on June 1?", orientation="Bisexual") is None
     asked = {q["id"] for g in paths.data("questions.json") for q in g["questions"]}
     assert answers._OWN <= asked and {i for _, ids in answers._TOPICS for i in ids} <= asked
@@ -110,6 +158,8 @@ def test_boxes_and_signatures_wait_unless_allowed():
     assert ask("Privacy policy", **box) is None
     assert ask("Privacy policy", **box, st={"terms_boxes": True}) is True
     assert ask("Privacy policy", **box, st={"terms_boxes": True}, required=False) is None
+    assert ask("Terms", ["I acknowledge"], st={"terms_boxes": True}) == "I acknowledge"  # a list with one entry is a box too
+    assert ask("Statement", kind="checkbox", options=["I certify that I may work in the US without sponsorship"], st={"terms_boxes": True}) is None  # a fact, not a consent
     assert ask("Text me updates by SMS", kind="checkbox", options=["I agree to receive SMS"], st={"terms_boxes": True}) is None
     assert ask("Signature") is None
     assert ask("Signature", st={"signature": True}) == "Jordan Rivera"

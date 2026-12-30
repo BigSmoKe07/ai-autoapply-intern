@@ -35,6 +35,7 @@
   {"id": "work_without", "ask": "Are you authorized to work without sponsorship, now and in the future?", "type": "yesno"},
   {"id": "work_any", "ask": "Are you authorized to work for any employer?", "type": "yesno"},
   {"id": "us_person", "ask": "Are you a US person for export control: citizen, national, green card holder, refugee or asylee?", "type": "yesno"},
+  {"id": "citizenship", "ask": "Which of these are you?", "type": "choice", "options": ["US citizen", "Green card holder", "Refugee", "Asylee", "None of these"], "help": "Space and defense companies ask this as a list."},
   {"id": "sanctioned", "ask": "Are you a citizen or resident of Cuba, Iran, North Korea, Syria or another country a form lists as sanctioned?", "type": "yesno"},
   {"id": "clearance", "ask": "Do you hold an active US security clearance?", "type": "yesno"},
   {"id": "adult", "ask": "Are you at least 18?", "type": "yesno"}

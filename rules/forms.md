@@ -4,7 +4,7 @@
 
 ## The loop
 
-1. Check `filled`: is each answer right for this wording of the question? Correct it with the next step if not.
+1. Check `filled`: is each answer right for this wording of the question? Correct it with the next step if not. A legal or personal one you cannot change: after step 5, `aa mark '<id>' needs_you --note "<the question>"`.
 2. Write `private/tmp/answers.json`: `{"<key exactly as given>": "<answer>"}`. A list for several boxes, `true` for one box, one of `options` for a list. For a nested Workday list: `"Career Websites > Corporate Website"`; answer with the heading alone to see what is under it.
 3. `aa form fill '<id>' --file private/tmp/answers.json`. `chose` lists every pick that is not word for word yours: check it. `failed` says why something did not go in. Run it again with only what is open; an answer can bring up a new question.
 4. More pages: `aa form next '<id>'`, then the same again. On Workday, stop at Review.
@@ -14,7 +14,7 @@ To read the page again use `aa form fields '<id>'`. `form open` loads it anew an
 
 ## Answers
 
-- Setup answers are used as they are. A question they do not settle: the profile, the user's stories, or common sense for harmless ones (phone type: Mobile).
+- Setup answers are used as they are. Legal and personal questions, consents and signatures take only what the user saved, whatever you send. Another question they do not settle: the profile, the user's stories, or common sense for harmless ones (phone type: Mobile).
 - "How did you hear about us": the company's website, or a job board. Never a person, a fair or an event the user did not name.
 - Dates as the form shows them. When a day is demanded and unknown: the 1st.
 - Consent to texts or marketing: the setup answer, else No.
@@ -31,5 +31,5 @@ To read the page again use `aa form fields '<id>'`. `form open` loads it anew an
 | Workday wants the account confirmed by email | find the newest mail from that employer's Workday, then `aa form verify '<id>' --url '<the link>'`. No access to mail: tell the user |
 | a SuccessFactors sign-up page | `aa form password '<id>'`; the user presses the button |
 | an account exists | the user saves its password: `uv run autoapply key set "<name it gives>"` in their own terminal |
-| a legal or personal question without a saved answer | leave it; the user answers it in the tab, or on the setup page for every form |
+| a legal or personal question, a consent or a signature that no saved answer settles | leave it; the user answers it in the tab, or on the setup page for every form |
 | a CAPTCHA | leave it for the user |

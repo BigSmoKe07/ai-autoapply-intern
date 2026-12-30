@@ -15,7 +15,7 @@ OPEN = ("filled", "needs_you", "check_first")  # these jobs have a tab
 NEXT = ("next", "continue", "save and continue", "save & continue")
 VERIFY = "Workday wants the account confirmed by email"
 WHY = {"verify": VERIFY, "exists": "an account exists and the saved password does not open it", "stuck": "the sign-in page did not look as expected"}
-OWN = "a legal or personal question, a consent or a signature that no saved answer settles; the user answers it, in the tab or on the setup page"
+OWN = "a legal or personal question, a consent or a signature that no saved answer settles; the user answers it in the tab, or on the setup page when it has that question"
 UNCLEAR = "Submit was pressed but no confirmation showed; look at the tab before you do anything else"
 DONE = re.compile(r"application (?:has been |was )(?:successfully )?(?:submitted|received)|(?:^|\n)\W*application (?:submitted|received)\W*(?:\n|$)|thank(?:s| you) for (?:applying|your application|submitting)"
                   r"|we(?:'ve| have) received your application|successfully (?:submitted|applied)", re.I)

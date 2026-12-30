@@ -5,6 +5,7 @@ import argparse
 import getpass
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -306,8 +307,9 @@ def _linkedin(a):
     m = outreach.claim(conn, a.id, db.today())
     last.touch()
     why = linkedin.invite(m["linkedin_url"], m["name"]) if m["channel"] == "linkedin_invite" else linkedin.message(m["linkedin_url"], m["name"], m["body"])
-    outreach.finish(conn, a.id, why is None, db.today())
-    return {"id": a.id, "sent": why is None, "why": why}
+    status = "sent" if why is None else "queued" if re.match("LinkedIn (answered (429|999)|restricts|did not)|not signed in", why) else "dropped"
+    outreach.finish(conn, a.id, why is None, db.today(), status)
+    return {"id": a.id, "sent": why is None, "why": why, "status": status}
 
 
 def _key(a):

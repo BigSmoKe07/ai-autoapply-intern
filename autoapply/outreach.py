@@ -182,13 +182,13 @@ def claim(conn, message_id, today):
         raise
 
 
-def finish(conn, message_id, ok, today):
-    """After a claim: sent, or dropped when it certainly did not go out."""
+def finish(conn, message_id, ok, today, otherwise="dropped"):
+    """After a claim: sent, or dropped when it certainly did not go out. Queued again when nothing was wrong with the message itself."""
     check_day(today)
     m = conn.execute("SELECT * FROM messages WHERE id=? AND status='sending'", (message_id,)).fetchone()
     if m is None:
         raise ValueError(f"message {message_id} was not claimed")
-    conn.execute("UPDATE messages SET status=?, sent_at=? WHERE id=?", ("sent" if ok else "dropped", today if ok else None, message_id))
+    conn.execute("UPDATE messages SET status=?, sent_at=? WHERE id=?", ("sent" if ok else otherwise, today if ok else None, message_id))
     if ok and m["channel"] == "linkedin_invite":
         conn.execute("UPDATE contacts SET invite_status='sent' WHERE id=?", (m["contact_id"],))
     conn.commit()

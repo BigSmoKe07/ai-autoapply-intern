@@ -179,7 +179,7 @@ def approved(conn, company="Acme", name="Ann Lee", url=LINK):
     return m, lambda: conn.execute("SELECT status FROM messages").fetchone()[0]
 
 
-@pytest.mark.parametrize("k, status", [({}, "sent"), ({"fail": 429}, "dropped"), ({"fail": 500}, "sending"), ({"keeps": False}, "sending"),
+@pytest.mark.parametrize("k, status", [({}, "sent"), ({"fail": 429}, "queued"), ({"fail": 422}, "dropped"), ({"restricted": True}, "queued"), ({"fail": 500}, "sending"), ({"keeps": False}, "sending"),
                                        ({"fail_read": ("memberIdentity", {"included": [{}]})}, "dropped"), ({"fail_read": ("/me", 401)}, "approved")])
 def test_send_records_what_is_known(site, run, conn, k, status):
     m, now = approved(conn)

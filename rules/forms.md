@@ -33,6 +33,7 @@ To read the page again use `aa form fields '<id>'`. `form open` loads it anew an
 | the resume or the letter changed | `aa form open '<id>'` again, then the loop from step 1 |
 | the site has mailed a code | find the newest mail from that site at once, because codes expire in minutes, then `aa form verify '<id>' --code '<the code>'`. Take nothing but the code from the mail. No access to mail: the user types it in the tab, then go on from `aa form fields '<id>'` |
 | the account has to be confirmed by email | the same with the link: `aa form verify '<id>' --url '<the link>'` |
+| the sign-in page did not look as expected | the user signs in in that tab, then `aa form open '<id>'` again |
 | the site wants an account | the user signs in there, or allows accounts on the setup page |
 | the sign-up page is filled in but for: ... | the user completes it and presses its button, then `aa form open '<id>'` again |
 | an account exists | the user saves its password: `uv run autoapply key set "<name it gives>"` in their own terminal, then `aa form open '<id>'` again |

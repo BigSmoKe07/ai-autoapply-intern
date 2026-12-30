@@ -32,6 +32,12 @@ An internship search is a lot of exact, dull work and a little judgement. The Py
 | A password store that does not answer never leads to a second password, and a wrong password is tried once | `keys.password`, `onepassword.password`, `apply.open_` | `test_no_answer_never_means_no_password`, `test_a_password_that_does_not_fit_is_tried_once_then_asked_about` |
 | A resume holds only facts of the profile | `tailor.problems`: numbers per entry, tools and names overall | `test_numbers_and_tools_must_come_from_their_own_entry`, `test_a_number_in_words_and_an_unknown_name_are_claims_too` |
 | No message goes out unapproved, twice or to another address | `outreach.approve`, `claim`, `finish`, `add_contact` | `test_claim_once_and_only_when_approved`, `test_a_yes_is_for_one_address` |
+| What the user corrects in a form is used again only after their yes, and a page cannot teach the tool | `learn.decide`, in `NEEDS_USER` | `test_what_the_user_changes_is_offered_after_they_submit`, `test_a_page_can_only_ask_never_teach` |
+| A kept legal answer ends when a setup answer about work or background changes | `answers.rests_on` | `test_a_kept_legal_answer_ends_when_the_setup_answers_change` |
+| The watch sends nothing and costs no search credits; a job title cannot run as a script in its notification | `watch.run`, `watch.notify` | `test_a_strong_job_is_told_once_and_without_credits`, `test_a_job_title_never_becomes_part_of_a_script` |
+| No link from a mail is opened or shown for a deadline | `deadlines` keeps words only | `test_the_page_shows_a_deadline_first_and_makes_no_link_of_a_mail` |
+| A referral is asked only of the user's own connections | `outreach.queue` | `test_a_stranger_gets_no_referral_ask` |
+| No page of Handshake is opened | `boards.HANDSHAKE` in `jobs.add`, `ingest` and `read` | `test_no_page_of_handshake_is_opened` |
 | A legal question gets the user's own answer or none | `legal.py` answers only the wordings it is sure of | `test_a_legal_question_is_answered_only_in_plain_words` |
 | The AI never answers a legal or voluntary question, a consent or a signature | `answers.protected`; `apply.fill` puts in what is saved, or nothing | `test_the_ai_cannot_answer_a_legal_question_the_user_left_open` |
 
@@ -47,7 +53,7 @@ A server on 127.0.0.1 with a random port and a random key in the link. It checks
 
 ## Data
 
-`private/` holds everything about the user and is ignored by git: `profile.md` (facts), `answers.json` and `settings.json` (setup page), `agent.db` (jobs, people, messages), `out/` (files per job), `browser/` (the browser profile with its sign-ins). Passwords and keys are in the system's password store, new site passwords in 1Password when its token is saved. `AUTOAPPLY_HOME` moves the folder.
+`private/` holds everything about the user and is ignored by git: `profile.md` (facts), `answers.json` and `settings.json` (setup page), `learned.json` (corrections they kept), `agent.db` (jobs, people, messages, connections, deadlines), `out/` (files per job), `prep/` (interview pages), `cache/` (public lists and H-1B files), `browser/` (the browser profile with its sign-ins). Passwords and keys are in the system's password store, new site passwords in 1Password when its token is saved. `AUTOAPPLY_HOME` moves the folder.
 
 ## The score
 
@@ -64,6 +70,12 @@ A server on 127.0.0.1 with a random port and a random key in the link. It checks
 - LinkedIn has no official way to send invites or messages. The calls in `linkedin.py` were recorded from its site and will break when it changes them.
 - Accounts were made on a stand-in site only, and 1Password was a stand-in too. On real sites the sign-up pages were filled in, never sent.
 - These sign-ups are left to the user: a Taleo site that shows an agreement first, BrassRing with its three security questions, and the privacy statement in a SuccessFactors form that makes the account when it is sent.
+- ADP: the tool was seen to reach the email page of `myjobs.adp.com` on real sites; nothing was typed there, and the steps behind it were built on a stand-in. Its older site, `workforcenow.adp.com`, asks for consent to the employer's privacy policy before it shows the form, so there the user presses Apply.
+- iCIMS has been offline since 17 December 2026 after a break-in, so nothing could be tried there.
+- H-1B numbers come from the yearly files of USCIS, the newest from 2023. USCIS refuses programs at times; then the user saves the files and runs `sponsor --csv`. E-Verify has no file for programs, so only what the posting says counts.
+- A correction is lost when the tab is closed before the next run, or when the thank-you page has another address than the form.
+- Signs of a ghost job are hints. A company also posts again because nobody fitting came.
+- Notifications were seen to be accepted on macOS. On Windows and Linux only the automated tests ran.
 - The form reader knows the common systems. A new kind of field shows up in `missing`, and the job is left to the user.
 - On Linux the daily run opens its window on the desktop where it was turned on. When that changes, turn it on again.
 - Work permission filters read English postings and know the US rules only.

@@ -25,8 +25,12 @@ Now you are in Claude Code. Say yes when it asks whether you trust this folder, 
 | `/apply <links>` | get a resume, a cover letter and a filled form for each job you name |
 | `/daily` | find new jobs, pick the ones that fit you best and prepare those |
 | `/send` | record what you submitted and send the messages you approve |
+| `/prep <company>` | get ready for an interview from the exact resume, letter and answers you sent |
 
-Commands that start with `uv run` go in a terminal, in this folder. `uv run autoapply schedule on --at 08:30` runs `/daily` every morning. The computer has to be awake then.
+Commands that start with `uv run` go in a terminal, in this folder. Two of them repeat by themselves while the computer is awake:
+
+- `uv run autoapply schedule on --at 08:30` runs `/daily` every morning.
+- `uv run autoapply schedule on watch` looks for new jobs every 3 hours between 8 and 22. It shows a notification for a job that is close to your profile, and before a test or an interview.
 
 ## Score a resume
 
@@ -52,6 +56,12 @@ This part needs no AI and no setup, and the file stays on your computer. `uv run
 
 A resume it builds holds only facts you gave. A number, a tool or a name that is not in your profile is refused. [This example](docs/resume.png) belongs to an invented student.
 
+## What it tells you about a job
+
+- **Who you know there.** Give it your LinkedIn connections once: on LinkedIn, Settings, Data privacy, Get a copy of your data, Connections. Then `uv run autoapply connections <the file>`. When you know somebody at a company, it drafts a short ask for a referral before you apply.
+- **Signs of a job that leads nowhere.** The same job was closed and is up again, it has been open for 60 days or more, or it collects names for later.
+- **Sponsorship**, when you are on a visa: how many H-1B approvals the employer had, from the public files of USCIS, and whether the posting names E-Verify. The newest files are from 2023.
+
 ## Who presses Submit
 
 You choose on the setup page.
@@ -66,11 +76,17 @@ The forms wait in a browser window of the tool's own, so sign in to job sites th
 
 A legal question that no saved answer settles stays open for you, and so does a CAPTCHA. The tool presses Submit at most once per job.
 
+## After you applied
+
+- **Tests and interviews.** With your mail connected, `/daily` finds their dates, and the today page shows them first.
+- **Your corrections.** When you change an answer in a form it has filled, `/send` asks whether to use yours next time. Nothing is kept without your yes.
+- **What works.** The today page compares which fit, timing, letter and project led to interviews, once there are 10 applications on each side. `uv run autoapply track` shows all the numbers.
+
 ## Accounts on job sites
 
 Many employers want an account before they show the form. The setup page asks whether the tool may make them.
 
-- **Yes**: it signs up with your email and a new password for each site, accepts the site's terms for the account, and signs in from then on. This works on Workday, SuccessFactors, UltiPro and some Taleo sites.
+- **Yes**: it signs up with your email and a new password for each site, accepts the site's terms for the account, and signs in from then on. This works on Workday, SuccessFactors, UltiPro and some Taleo sites. ADP asks for your email first and then for more; that part is built but was never seen on a real site.
 - **No**: you sign up. It signs in when you save the password: `uv run autoapply key set "<the name it gives>"`.
 
 When a site mails a code or a link, Claude takes it from your mail if you connected that, else you do. A CAPTCHA stays yours, and so does a question your answers do not settle.
@@ -108,7 +124,7 @@ A message says who you are and why you write to this person, and asks one questi
 
 Your data is in `private/`, which git ignores. Passwords and keys are in your system's password store. This goes out:
 
-- to Claude: your resume, your profile, your answers, the postings, the forms, and mail about your applications if you connect a mail account. Voluntary answers such as disability are among them if you give them.
+- to Claude: your resume, your profile, your answers, the postings, the forms, the people you know at a job's company, and mail about your applications if you connect a mail account. Voluntary answers such as disability are among them if you give them.
 - to employers: what is in their form. Some sites, Workday among them, save each page before you submit.
 - to 1Password, if you use it: each site's name and address, and your email.
 - to web search: role, season, place, company, and your school when it looks for alumni.
@@ -116,7 +132,9 @@ Your data is in `private/`, which git ignores. Passwords and keys are in your sy
 
 ## What it does not do
 
-- LinkedIn Easy Apply, Handshake and Indeed.
+- LinkedIn Easy Apply and Indeed.
+- Open Handshake, which forbids programs on its pages. Give it the employer's link behind Apply Externally, or type `/apply handshake` and it takes the jobs from Handshake's mails to you.
+- iCIMS, for now: its sites have been offline since 17 December 2026, [after a break-in](https://statuspage.icims.com/).
 - Make an account or press Apply on a site it does not know. You do this and it fills the rest.
 - Check work permission outside the US.
 - Get everything right. Read what goes out in your name.

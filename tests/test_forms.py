@@ -462,3 +462,9 @@ def test_words_that_make_an_account_or_confirm_a_code_are_pressed_only_there(pag
             except forms.Refused:
                 continue
         assert page.title() == ok, html
+
+
+@pytest.mark.parametrize("choices", ["<label><input type=radio name=v>Yes</label><label><input type=radio name=v>No</label>", "<label><input type=radio name=v> Yes</label><br><label><input type=radio name=v> No</label>"])
+def test_a_choice_is_never_named_by_its_own_options(page, choices):
+    page.set_content(f"<form><p>Will you need a visa sponsored by us?</p><fieldset>{choices}</fieldset></form>")
+    assert [(q["key"], q["options"]) for q in forms.read(page)] == [("Will you need a visa sponsored by us?", ["Yes", "No"])]

@@ -240,3 +240,9 @@ def test_the_bank_and_the_rules_use_the_same_names():
     asked = {q["id"] for q in bank if q.get("to") != "settings"}
     assert {i for i, _, _ in answers.RULES} - made - {"level"} <= asked
     json.dumps(bank)
+
+
+def test_a_choice_nobody_can_name_is_the_users():
+    for key in ("YesNo", "Yes No", "Yes", "Yes (2)"):
+        assert answers.protected({"key": key, "kind": "radio", "options": ["Yes", "No"]}, {"terms_boxes": True})
+    assert not answers.protected({"key": "Do you own a car?", "kind": "radio", "options": ["Yes", "No"]}, {"terms_boxes": True})

@@ -131,12 +131,18 @@ def _consent(q):
     return bool((_AGREE if len(q["options"]) == 1 else _VOUCH).search(" ".join([q["key"], *q["options"]])))
 
 
+def nameless(q):
+    """A choice named by its own options, such as "YesNo": nobody knows what it asks."""
+    bare = lambda s: re.sub(r"\W+", "", s).casefold()
+    key, options = bare(re.sub(r" \(\d+\)$", "", q["key"])), [bare(o) for o in q["options"]]
+    return (q["kind"] == "radio" or len(options) > 1) and key in ("".join(options), *options)
+
+
 def protected(q, st, company=""):
     """A legal or personal question, a consent or a signature: only what the user saved may go in, never what an AI worked out."""
     text = norm(re.sub(re.escape(company), " ", q["key"], flags=re.I) if company else q["key"])  # "Why Visa?" is no visa question
     return bool(legal.ABOUT.search(text) or _PERSONAL.search(text) or any(legal.ABOUT.search(o) or _PERSONAL_OPTION.search(o) for o in map(norm, q["options"]))
-                or (q["kind"] == "radio" or len(q["options"]) > 1) and re.sub(r" \(\d+\)$", "", q["key"]) in q["options"]  # named by its own choice: nobody knows what it asks
-                or rule(q["key"]) in ("sms", "marketing", "signature") or _consent(q) and not st["terms_boxes"])
+                or nameless(q) or rule(q["key"]) in ("sms", "marketing", "signature") or _consent(q) and not st["terms_boxes"])
 
 
 def load():

@@ -186,7 +186,8 @@ READ = r"""() => {
       let q = groups.get(group);
       if (!q) {
         let raw = box ? ([T(box.querySelector('legend')), byId(box.getAttribute('aria-labelledby'), e), near(e), ...(box.innerText || '').split('\n')].find(clean)) : own(e);
-        if (type === 'radio' && (loose || clean(raw || '') === clean(own(e)))) raw = above(lab && !(e.compareDocumentPosition(lab) & 4) ? lab : e, peers) || raw;
+        const bare = s => clean(s || '').replace(/[\s\p{P}]+/gu, '');  // "YesNo" is the choices, not the question
+        if (type === 'radio' && (loose || [own(e), peers.map(own).join('')].map(bare).includes(bare(raw)))) raw = above(lab && !(e.compareDocumentPosition(lab) & 4) ? lab : e, peers) || raw;
         if (!raw || TRAP.test(raw)) continue;
         q = push(raw, type, {}, must(e)); groups.set(group, q);
       }
@@ -757,9 +758,9 @@ def open_form(page, url):
         href = b.evaluate("e => /^(#|javascript:|$)/.test(e.getAttribute('href') || '') ? '' : e.href")
         if b.evaluate(JOB_LINK):  # opened by its address it leads to the front page
             press(page, b)
-        elif href.startswith("https://"):
         elif boards.HANDSHAKE.search(href):
             return False
+        elif href.startswith("https://"):
             page.goto(href, wait_until="domcontentloaded")  # a click could open another tab
         elif opens_form(page):
             press(page, b)

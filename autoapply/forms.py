@@ -60,10 +60,12 @@ READ = r"""() => {
   };
   const up = e => e.parentElement || (e.getRootNode().host || null);
   const byId = (ids, e) => (ids || '').split(/\s+/).map(i => T(i && e.getRootNode().getElementById(i))).filter(Boolean).join(' ');
-  const near = e => {  // label text that is not tied to the control: Lever, Ashby
-    const box = e.closest('.application-question, [class*=fieldEntry], [class*=question], [data-automation-id^=formField]');
-    return box ? T(box.querySelector('.application-label') || box.querySelector('label, legend, [class*=label], [class*=title]')) : '';
+  const BOX = '.application-question, [class*=fieldEntry], [class*=question], [data-automation-id^=formField]';
+  const tag = e => {  // a label that is not tied to the control: Lever, Ashby
+    const box = e.closest(BOX);
+    return box && (box.querySelector('.application-label') || box.querySelector('label, legend, [class*=label], [class*=title]'));
   };
+  const near = e => T(tag(e));
   const own = e => T(e.labels && e.labels[0]) || byId(e.getAttribute('aria-labelledby'), e) || e.getAttribute('aria-label') || '';
   const must = e => {  // Ashby marks a required question only by the label's class
     const box = e.closest('[class*=fieldEntry]'), l = box && box.querySelector('label');
@@ -78,14 +80,29 @@ READ = r"""() => {
     }
     return '';
   };
-  const above = (e, mine) => {  // a question whose title is not tied to it (Rippling, Breezy): all the text over it, small print too, up to the next question
+  const others = (x, mine) => deep('input:not([type=hidden]), textarea, select, button, [role=combobox], [role=radio]', x)
+    .filter(c => !mine.includes(c) && (c.tagName !== 'BUTTON' || c.matches('[aria-haspopup=listbox]') || /^(yes|no)$/i.test(T(c))))
+    .map(c => { while (c.getRootNode() !== x.getRootNode()) c = c.getRootNode().host; return c; });
+  const above = (e, mine, part) => {  // a question whose title is not tied to it (Rippling, Breezy): all the text over it, small print too, up to the next question. part: in a box with more questions, what stands after the one before
     for (let x = up(e), i = 0; x && i < 12; x = up(x), i++) {
-      if (deep('input:not([type=hidden]), textarea, select, [role=combobox], [role=radio]', x).some(c => !mine.includes(c))) return '';
-      const r = document.createRange(); r.setStart(x, 0); r.setEndBefore(e);
+      if (x.shadowRoot && x.shadowRoot === e.getRootNode()) { e = x; continue; }  // out of a web component
+      const more = others(x, mine), last = more.filter(c => (e.compareDocumentPosition(c) & 10) === 2).pop(), l = last && last.labels && last.labels[0];
+      if (more.length && !part) return '';
+      const r = document.createRange();
+      if (last) r.setStartAfter(l && (l.contains(last) || last.compareDocumentPosition(l) & 4) ? l : last); else r.setStart(x, 0);
+      r.setEndBefore(e);
       const t = inside(r.cloneContents()).replace(/\s+/g, ' ').trim();
       if (/\p{L}{2}/u.test(t)) return t;
+      if (last) return '';
     }
     return '';
+  };
+  const asks = (e, mine, box, title, raw, names) => {  // what a choice asks. The label found in its box can be a neighbour's: then it is the text between the two. A choice nobody can name gets its options as its name
+    const bare = s => clean(s || '').replace(/[\s\p{P}]+/gu, '').toLowerCase(), all = names.join(' / '), t = above(e, mine, names.length > 1), more = others(box, mine), l = tag(e);
+    if (!raw || [names[0], all].map(bare).includes(bare(raw))) return t || all;
+    if (!more.length || !title && l && !more.some(c => l.compareDocumentPosition(c) & 4 && c.compareDocumentPosition(e) & 4)) return raw;
+    if (!t) return more.every(c => /^(radio|checkbox)$/.test(c.type)) ? raw : all;  // SMS and WhatsApp consent under one label
+    return title && !bare(t).includes(bare(title)) ? title + ' ' + t : t;
   };
   const bland = s => /^(please )?(select|search|choose|pick|type)( (an?|one|your) (option|answer|value|item)| one| here)?\W*$/i.test(s);
   const star = s => /[*✱]/.test(s) || /\(required\)/i.test(s);
@@ -111,13 +128,15 @@ READ = r"""() => {
       const box = e.closest('[role=radiogroup], spl-radio-group');
       if (!box || !shown(e)) continue;
       let q = groups.get(box);
+      const name = x => x.getAttribute('label') || x.getAttribute('aria-label') || T(x) || byId(x.getAttribute('aria-labelledby'), x);
       if (!q) {
-        const raw = byId(box.getAttribute('aria-labelledby'), box) || box.getAttribute('aria-label') || T(box.querySelector('[slot=label-content]')) || near(box) || above(e, deep('input, [role=radio]', box)) || T(e);
+        const raw = byId(box.getAttribute('aria-labelledby'), box) || box.getAttribute('aria-label') || T(box.querySelector('[slot=label-content]')) ||
+                    asks(e, deep('input, [role=radio]', box), box.closest(BOX) || box, '', near(box), deep('[role=radio]', box).map(name));
         if (!raw || TRAP.test(raw)) continue;
         q = push(raw, 'buttons', {}, box.hasAttribute('required') || box.getAttribute('aria-required') === 'true'); groups.set(box, q);
       }
       e.dataset.aa = q.n + ':' + q.options.length;
-      const o = e.getAttribute('label') || e.getAttribute('aria-label') || T(e) || byId(e.getAttribute('aria-labelledby'), e); q.options.push(o);
+      const o = name(e); q.options.push(o);
       if (e.getAttribute('aria-checked') === 'true') q.value = o;
       continue;
     }
@@ -155,7 +174,7 @@ READ = r"""() => {
         const pair = [...e.parentElement.querySelectorAll('button')];
         if (pair.length !== 2 || !/^yes,no$/i.test(pair.map(T).sort().reverse().join(','))) continue;
         let q = groups.get(e.parentElement);
-        if (!q) { const raw = near(e); if (!raw) continue; q = push(raw, 'buttons', {}, must(e)); groups.set(e.parentElement, q); }
+        if (!q) { if (!near(e)) continue; q = push(asks(pair[0], pair, e.closest(BOX), '', near(e), pair.map(T)), 'buttons', {}, must(e)); groups.set(e.parentElement, q); }
         e.dataset.aa = q.n + ':' + q.options.length; q.options.push(t);
         if (e.getAttribute('aria-pressed') === 'true' || /active|selected/i.test(e.className)) q.value = t;
       }
@@ -182,12 +201,12 @@ READ = r"""() => {
       if (loose) for (box = up(e); box && !peers.every(x => box.contains(x)); box = up(box));
       const many = type === 'radio' && box && new Set([...box.querySelectorAll('input[type=radio]')].map(x => x.name)).size > 1;
       const same = many && [...box.querySelectorAll('input[type=radio]')].find(x => x.name === e.name);
-      const group = same || box || e;  // SMS and WhatsApp consent under one label are two questions
+      const group = same || box || peers[0];  // SMS and WhatsApp consent under one label are two questions
       let q = groups.get(group);
       if (!q) {
-        let raw = box ? ([T(box.querySelector('legend')), byId(box.getAttribute('aria-labelledby'), e), near(e), ...(box.innerText || '').split('\n')].find(clean)) : own(e);
-        const bare = s => clean(s || '').replace(/[\s\p{P}]+/gu, '');  // "YesNo" is the choices, not the question
-        if (type === 'radio' && (loose || [own(e), peers.map(own).join('')].map(bare).includes(bare(raw)))) raw = above(lab && !(e.compareDocumentPosition(lab) & 4) ? lab : e, peers) || raw;
+        const title = box && [T(box.querySelector('legend')), byId(box.getAttribute('aria-labelledby'), e)].find(clean);
+        let raw = title || (box ? [near(e), ...(box.innerText || '').split('\n')].find(clean) : own(e));
+        if (type === 'radio') raw = asks(lab && !(e.compareDocumentPosition(lab) & 4) ? lab : e, peers, box || e, title, loose ? '' : raw, peers.map(p => own(p) || p.value));
         if (!raw || TRAP.test(raw)) continue;
         q = push(raw, type, {}, must(e)); groups.set(group, q);
       }

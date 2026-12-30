@@ -229,7 +229,7 @@ def test_a_question_is_named_by_the_text_above_it_when_nothing_else_does(page):
 def test_choices_inside_a_web_component_do_not_stop_the_reading(page):
     page.set_content("""<label>Name<input></label><p>Will you need a visa?</p><x-ask></x-ask><script>customElements.define('x-ask', class extends HTMLElement { connectedCallback() {
       this.attachShadow({mode: 'open'}).innerHTML = '<label><input type=radio name=v>Yes</label><label><input type=radio name=v>No</label>'; } })</script>""")
-    assert forms.read(page)[0]["key"] == "Name"
+    assert [q["key"] for q in forms.read(page)] == ["Name", "Will you need a visa?"]
 
 
 def test_a_corrected_checkbox_answer_replaces_the_old_one(browser):
@@ -464,7 +464,24 @@ def test_words_that_make_an_account_or_confirm_a_code_are_pressed_only_there(pag
         assert page.title() == ok, html
 
 
-@pytest.mark.parametrize("choices", ["<label><input type=radio name=v>Yes</label><label><input type=radio name=v>No</label>", "<label><input type=radio name=v> Yes</label><br><label><input type=radio name=v> No</label>"])
-def test_a_choice_is_never_named_by_its_own_options(page, choices):
-    page.set_content(f"<form><p>Will you need a visa sponsored by us?</p><fieldset>{choices}</fieldset></form>")
-    assert [(q["key"], q["options"]) for q in forms.read(page)] == [("Will you need a visa sponsored by us?", ["Yes", "No"])]
+WORK, VISA = "Are you authorized to work in the United States?", "Do you need a visa?"
+A, B = ("".join(f"<label><input type=radio name={name}>{x}</label>" for x in ("Yes", "No")) for name in "ab")
+PAIR = "<div><button type=button>Yes</button><button type=button>No</button></div>"
+DRAWN = "<div role=radiogroup><span role=radio>Yes</span><span role=radio>No</span></div>"
+
+
+@pytest.mark.parametrize("body, keys", [
+    (f"<p>{WORK}</p><fieldset>{A}</fieldset>", [WORK]),
+    (f"<p>{WORK}</p><fieldset>{A.replace('</label>', '</label><br>')}</fieldset>", [WORK]),
+    (f"<p>First name</p><input aria-label='First name'><p>{WORK}</p>{A}<p>Resume</p><input type=file aria-label=Resume>", [WORK]),
+    (f"<p>First name</p><input aria-label='First name'><p>{WORK}</p><fieldset>{A}</fieldset><p>Resume</p><input type=file aria-label=Resume>", [WORK]),
+    (f"<div class=questions><label for=m>Email</label><input id=m><p>May we email you?</p>{A}<p>{WORK}</p>{B}</div>", ["May we email you?", WORK]),
+    (f"<fieldset><legend>Work *</legend><p>{WORK}</p>{A}<p>{VISA}</p>{B}</fieldset>", [f"Work {WORK}", f"Work {VISA}"]),
+    (f"<div class=questions><p class=title>{WORK}</p>{PAIR}<p class=title>{VISA}</p>{PAIR}</div>", [WORK, VISA]),
+    (f"<div class=questions><p class=title>{WORK}</p>{DRAWN}<p class=title>{VISA}</p>{DRAWN}</div>", [WORK, VISA]),
+    (f"<label>Notice period<input></label>{A}", ["Yes / No"]),
+    (f"<div class=questions><label for=m>Email</label><input id=m>{DRAWN}</div>", ["Yes / No"])])
+def test_a_choice_is_named_by_its_own_question_or_by_nothing(page, body, keys):
+    """Under a neighbour's name a legal question would get the neighbour's answer."""
+    page.set_content(f"<form>{body}</form>")
+    assert [q["key"] for q in forms.read(page) if q["kind"] in ("radio", "buttons")] == keys

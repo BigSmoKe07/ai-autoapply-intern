@@ -115,5 +115,5 @@ def test_every_question_is_well_formed():
 
 def test_what_a_user_never_answered_is_never_assumed(tmp_path, monkeypatch):
     """No default may speak for the user on a legal question."""
-    legal = {"work_now", "sponsor", "sponsor_named", "work_without", "work_any", "us_person", "citizenship", "sanctioned", "clearance", "adult", "background_check", "drug_test", "noncompete", "relatives"}
+    legal = {"work_now", "sponsor", "sponsor_named", "work_without", "work_any", "us_person", "citizenship", "citizen_of", "sanctioned", "clearance", "adult", "background_check", "drug_test", "noncompete", "relatives"}
     assert legal <= answers.questions().keys() and not any("default" in answers.questions()[i] for i in legal)

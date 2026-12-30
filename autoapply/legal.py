@@ -178,12 +178,20 @@ def _listed(options, a):
     return hits[0] if len(hits) == 1 else None
 
 
+# "What is your country of citizenship?", "List the countries of which you are a citizen or permanent resident, and since when"
+_OF = re.compile(r"\bcountr(?:y|ies) of citizenship\b|\bcountr(?:y|ies) (?:of which |in which |where )?(?:are |do )?you\b.{0,30}\bcitizen")
+_NOT_OF = re.compile(r"^(?:are|is|do|did|have)\b|\bif\b|\bother\b|another|additional|second|former|previous|\bpast\b|birth|\bdual\b|sponsor|\bvisa|passport|authori|proof|\d\)?$")
+
+
 def answer(label, options, a, st, job=None):
     """(question id, value) when what the user saved settles this question, else None. For a list, value is the option itself."""
     whole = norm(label)
     hit = not whole.startswith("if ") and _listed(options, a)
     if hit:
         return "citizenship", hit
+    if a.get("citizen_of") and _OF.search(whole) and not _NOT_OF.search(whole):
+        named = [o for o in options if re.search(rf"(?<!\w){re.escape(norm(o))}(?!\w)", norm(a["citizen_of"]))]
+        return ("citizen_of", named[0] if options else a["citizen_of"]) if len(named) == 1 or not options else None
     got = {_one(q, a, label, job) for q in _asked(label)}
     if None in got or len({value for _, value in got}) != 1:  # two questions in one label need the same answer
         return None

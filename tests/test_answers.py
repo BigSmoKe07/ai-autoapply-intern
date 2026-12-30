@@ -107,6 +107,18 @@ def test_a_list_of_citizenships_gets_the_users_own():
     assert list(legal.STATUS) == answers.questions()["citizenship"]["options"]
 
 
+def test_countries_of_citizenship_are_given_in_the_users_words():
+    saved = {"citizen_of": "Brazil, since birth"}
+    for label in ("Export Control & Compliance: please list any countries of which you are a citizen or legal permanent resident, and when you obtained such status.",
+                  "What is your country of citizenship?", "Country/Countries of citizenship:", "In which country do you hold citizenship?", "What country are you a citizen of?"):
+        assert ask(label, **saved) == saved["citizen_of"] and ask(label) is None
+    countries = ["Belgium", "Brazil", "British Virgin Islands"]
+    assert ask("Country of citizenship", countries, "select", **saved) == "Brazil" and ask("Country of citizenship", countries, "select", citizen_of="Brazil and Belgium") is None
+    for label in ("List any other countries of citizenship", "Country of citizenship, if not the United States", "Country of birth", "Secondary country of citizenship",
+                  "Country of citizenship (2)", "Are you a citizen of any country other than the US?", "Are you a citizen of the country where you study?"):
+        assert ask(label, **saved) is None, label
+
+
 def test_saved_work_answers_are_for_one_country():
     label = "Are you authorized to work in the country where this job is?"
     assert ask(label, YN) == "Yes" and ask(label, YN, job={**JOB, "location": "Toronto, Canada"}) is None

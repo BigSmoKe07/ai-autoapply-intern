@@ -225,3 +225,11 @@ def test_people_are_public_profiles_only(monkeypatch):
     hits = {"data": {"web": [{"url": "https://uk.linkedin.com/in/jo-doe-1?trk=x", "title": "Jo Doe", "description": "Engineer at Acme"}, {"url": "https://linkedin.com/jobs/view/1"}, {"url": "https://linkedin.com.evil.test/in/x"}]}}
     assert web.people("Acme", "recruiter", lambda url, body, headers: asked.append(body["query"]) or hits) == [{"linkedin_url": "https://www.linkedin.com/in/jo-doe-1", "title": "Jo Doe", "description": "Engineer at Acme"}]
     assert asked == ['site:linkedin.com/in "Acme" recruiter']
+
+
+def test_a_site_that_is_down_is_no_reason_to_drop_the_job(conn, st, ctx):
+    ctx.route("https://careers.acme.example/**", lambda r: r.abort("namenotresolved"))
+    add(conn, st, post(url="https://careers.acme.example/1"))
+    with pytest.raises(ValueError, match="another day .*NAME_NOT_RESOLVED"):
+        jobs.read(conn, ctx, st, "greenhouse:1")
+    assert conn.execute("SELECT status FROM postings").fetchone()[0] == "new" and not ctx.pages

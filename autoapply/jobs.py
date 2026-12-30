@@ -213,7 +213,10 @@ def read(conn, ctx, st, id):
     page, codes = ctx.new_page(), []
     page.on("response", lambda x: codes.append(x.status) if x.request.is_navigation_request() and x.frame == page.main_frame else None)
     try:
-        page.goto(r["url"], wait_until="domcontentloaded", timeout=45_000)
+        try:
+            page.goto(r["url"], wait_until="domcontentloaded", timeout=45_000)
+        except Exception as e:
+            raise ValueError(f"the site does not answer, so there is no posting to read; leave the job for another day ({str(e).splitlines()[0][:120]})") from None
         page.wait_for_timeout(4000)
         if codes and codes[-1] >= 400:  # the last one, because a browser check answers 403 first and then lets the page through
             raise ValueError(f"the page answers {codes[-1]}, so there is no posting to read; leave the job for another day")

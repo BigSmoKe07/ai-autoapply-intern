@@ -89,7 +89,7 @@ def test_the_letter_of_this_job_goes_in_a_text_box_that_asks_for_one(conn, ctx):
 def test_a_box_of_the_site_that_reports_a_failure_stops_the_form(conn, ctx):
     page = ctx.new_page()
     page.set_content("""<label for=a>Name</label><input id=a value=Jo><label for=r>Resume</label><input id=r type=file><button type=button onclick="document.title += 'n'">Next</button>
-        <div role=dialog>We use cookies.</div><div role=dialog id=d hidden><p style="position:fixed">Cannot upload resume.<br>Please try again in a while.</p></div>""")
+        <div role=dialog>We use cookies. Some cannot be switched off.</div><div role=dialog id=d hidden><p style="position:fixed">Cannot upload resume.<br>Please try again in a while.</p></div>""")
     job(conn, "g:1", tab=window.tab_id(page))
     (tailor.out_dir("g:1") / "Jordan_Rivera_Resume.pdf").write_text("x")
     page.evaluate("d.hidden = false")

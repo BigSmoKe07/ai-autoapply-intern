@@ -33,6 +33,15 @@ def test_another_job_and_last_years_are_no_sign(conn, other):
     assert ghosts.signs(conn, r, ghosts.history([entry("2026-09-01", **other)], S27), TODAY) == []
 
 
+def test_the_same_title_for_another_season_is_another_job(conn):
+    r = post(conn)
+    conn.execute("UPDATE postings SET id='list:2026-12-20', url='https://jobs.example.com/2026-12-20'")
+    r = row(conn, "list:2026-12-20")
+    both = ["Summer 2027", "Fall 2027"]
+    for season, n in (("Fall 2027", 0), ("Summer 2027", 1)):
+        assert len(ghosts.signs(conn, r, ghosts.history([entry("2026-09-01"), entry("2026-12-20", True, terms=[season])], both), TODAY)) == n
+
+
 def test_a_correction_of_the_list_some_days_later_is_no_repost(conn):
     assert ghosts.signs(conn, post(conn), ghosts.history([entry("2026-12-15")], S27), TODAY) == []
 

@@ -17,16 +17,16 @@ def _day(seconds):
 
 
 def history(listings, terms):
-    """What the public lists remember: {job: [(title, first day, last day)]} of closed entries for these seasons, and {job id: first day} of open ones."""
+    """What the public lists remember: {job: [(title, first day, last day, seasons)]} of closed entries for these seasons, and {job id: (first day, seasons)} of open ones."""
     closed, since = {}, {}
     for j in listings:
         try:
-            start = _day(j.get("date_posted"))
+            start, season = _day(j.get("date_posted")), set(lists._terms(j))
             if j.get("active"):
-                since[boards.job_id(j["url"]) or f"list:{j['id']}"] = start
-            elif start and set(lists._terms(j)) & set(terms):
+                since[boards.job_id(j["url"]) or f"list:{j['id']}"] = start, season
+            elif start and season & set(terms):
                 key = filters.dedup_key(j["company_name"].strip(), j["title"].strip(), "; ".join(j.get("locations") or []))
-                closed.setdefault(key, []).append((j["title"], start, _day(j.get("date_updated")) or start))
+                closed.setdefault(key, []).append((j["title"], start, _day(j.get("date_updated")) or start, season))
         except (KeyError, TypeError, AttributeError):  # an entry with a missing field
             continue
     return closed, since
@@ -36,9 +36,9 @@ def signs(conn, r, past, today=None):
     """Sentences about one stored job; none for most."""
     today, (closed, since), out = today or date.today(), past, []
     key = filters.dedup_key(r["company"], r["title"], r["location"] or "")
-    known = [date.fromisoformat(d[:10]) for d in (r["posted"], r["first_seen"]) if d] + [d for d in [since.get(r["id"])] if d]
-    start = min(known, default=today)
-    before = [(title, a, b) for title, a, b in closed.get(key, [])]
+    listed, season = since.get(r["id"], (None, None))
+    start = min([date.fromisoformat(d[:10]) for d in (r["posted"], r["first_seen"]) if d] + [listed] * bool(listed), default=today)
+    before = [(title, a, b) for title, a, b, s in closed.get(key, []) if not season or season & s]  # last summer's twin of a fall job is another job
     before += [(x["title"], date.fromisoformat(x["first_seen"]), None) for x in conn.execute("SELECT title, first_seen FROM postings WHERE status='closed' AND id<>? AND dedup_key LIKE ? ESCAPE '!'", (r["id"], re.sub("([!%_])", r"!\1", key) + " closed %"))]
     before = [(a, b) for title, a, b in before if a <= start - timedelta(days=AGAIN_DAYS) and not filters.other_term(title, r["title"])]
     if before:

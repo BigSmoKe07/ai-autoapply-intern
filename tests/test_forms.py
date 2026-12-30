@@ -244,6 +244,15 @@ def test_calendar_boxes_want_a_full_date_and_two_radio_sets_are_two_questions(br
     assert [q["key"] for q in forms.read(page)] == ["Graduation", "Phone", "Phone (2)"]
 
 
+def test_the_browsers_own_date_boxes_say_how_they_want_it(browser):
+    page = browser.new_page()
+    page.set_content("<label>Start <input type=date></label><label>Graduation <input type=month></label>")
+    assert [q["options"] for q in forms.read(page)] == [["YYYY-MM-DD"], ["YYYY-MM"]]
+    got = forms.fill(page, {"Start": "05/17/2027", "Graduation": "2028-05"})
+    assert got["failed"] == {"Start": "the date needs YYYY-MM-DD"} and got["filled"] == ["Graduation"]
+    assert forms.fill(page, {"Start": "2027-05-17"})["filled"] == ["Start"] and page.input_value("[type=date]") == "2027-05-17"
+
+
 def test_next_button_inside_a_web_component_is_seen(browser):
     page = browser.new_page()
     page.set_content("""<x-b>Next</x-b><script>customElements.define('x-b', class extends HTMLElement {

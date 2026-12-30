@@ -194,7 +194,7 @@ READ = r"""() => {
     if (control && !value) value = T(one || control.querySelector('[class*=multi-value]'));
     if (kind === 'select') value = e.selectedIndex > 0 ? T(e.options[e.selectedIndex]) : '';
     const picker = kind === 'text' && /pick.*date|date.*pick|input-date|mm.dd.yyyy/i.test(e.placeholder + ' ' + e.className);
-    const q = push(raw, kind, {value, options: picker ? ['MM/DD/YYYY'] : kind === 'select' ? [...e.options].map(T).filter(o => o && !/^(select|choose|--)/i.test(o)) : []},
+    const q = push(raw, kind, {value, options: type === 'date' ? ['YYYY-MM-DD'] : type === 'month' ? ['YYYY-MM'] : picker ? ['MM/DD/YYYY'] : kind === 'select' ? [...e.options].map(T).filter(o => o && !/^(select|choose|--)/i.test(o)) : []},
                    e.required || e.getAttribute('aria-required') === 'true' || must(e));
     e.dataset.aa = q.n;
   }
@@ -369,8 +369,8 @@ def _answer(page, q, value, chose):
         note(opts[i], value)
         page.locator(OPTION).nth(i).click()
     elif q["options"]:  # a calendar box drops anything but a full date
-        if not re.fullmatch(r"\d\d/\d\d/\d{4}", value):
-            return "the date needs MM/DD/YYYY"
+        if not re.fullmatch(re.sub("[YMD]", r"\\d", q["options"][0]), value):
+            return f"the date needs {q['options'][0]}"
         el.fill(value)
         if el.evaluate("e => e.matches('.ui5-input-inner')"):  # SuccessFactors: Escape takes the date out again
             el.press("Tab")

@@ -148,6 +148,7 @@ def test_a_yes_counts_only_inside_the_saved_dates(dates, fits):  # June 1 to Aug
 
 def test_dates_addresses_and_sources_as_the_form_wants_them():
     assert ask("What is your expected graduation date (MM/YYYY)?") == "05/2029" and ask("Start date (MM/DD/YYYY)") == "06/01/2027"
+    assert ask("Earliest start date", ["YYYY-MM-DD"], "text") == "2027-06-01" and ask("Graduation date", ["YYYY-MM"], "text") == "2029-05"
     assert ask("What dates are you available to start and finish your internship?") == "June 1, 2027 to August 27, 2027"
     assert ask("Preferred start date", ["May 10, 2027 - July 30, 2027", "June 14, 2027 - September 3, 2027"]) is None and ask("Preferred start date", ["May 17, 2027", "June 14, 2027"]) == "June 14, 2027"
     assert ask("What is your full address (including city and zip code)?") == "12 Lake Road, Lakeside, Ohio 43440" and ask("What is your full address?", zip="") is None

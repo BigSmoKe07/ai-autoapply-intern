@@ -186,6 +186,8 @@ def _day(iso, style):
         return f"{m}/{y}"
     if style == "MM/DD/YYYY":
         return f"{m}/{d[0] if d else '01'}/{y}"
+    if style.startswith("YYYY-MM"):  # the browser's own date and month boxes
+        return f"{y}-{m}-{d[0] if d else '01'}"[:len(style)]
     return f"{MONTHS[int(m) - 1]} {int(d[0])}, {y}" if d else f"{MONTHS[int(m) - 1]} {y}"
 
 

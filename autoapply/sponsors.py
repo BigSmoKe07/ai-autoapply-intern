@@ -86,7 +86,7 @@ def h1b(company, t):
 
 
 def says_e_verify(text):
-    return bool(_E_VERIFY.search(text) and not _NOT.search(text))
+    return any(_E_VERIFY.search(s) and not _NOT.search(s) for s in re.split(r"(?<=[.!?])\s+|\n", text))
 
 
 def about(company, text="", t=None):

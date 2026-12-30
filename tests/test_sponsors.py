@@ -60,7 +60,7 @@ def test_another_file_does_not_replace_the_record(fetch, tmp_path):
     assert sponsors.table(fetch) == t
 
 
-@pytest.mark.parametrize("text, says", [("Acme participates in E-Verify.", True), ("We are an E-Verify employer", True), ("We do not participate in E-Verify.", False), ("", False), ("Verify your email", False)])
+@pytest.mark.parametrize("text, says", [("Acme participates in E-Verify.", True), ("We are an E-Verify employer", True), ("We do not participate in E-Verify.", False), ("Acme participates in E-Verify. Employers may not use E-Verify to pre-screen applicants.", True), ("", False), ("Verify your email", False)])
 def test_e_verify_is_taken_from_the_posting_only(text, says):
     got = sponsors.about("Acme", text)["e_verify"]
     assert ("says the company uses it" in got) is says and (sponsors.E_VERIFY in got) is not says

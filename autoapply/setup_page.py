@@ -8,7 +8,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from autoapply import answers, paths, score, settings
+from autoapply import answers, filters, paths, score, settings
 
 MAX_BODY = 15_000_000
 IDLE = 3600  # seconds without a request before the page gives up
@@ -91,6 +91,9 @@ def prefill(text):
     take("email", r"[^\s|,;:]+@[^\s|,;]+\.\w{2,}", head)
     take("phone", r"(?:\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}", head)
     take("linkedin", r"(?:https?://)?(?:www\.)?linkedin\.com/in/[\w%-]+", head)
+    place = re.search(rf"([A-Z][A-Za-z.' -]*), ?({'|'.join(filters.STATE.values())}|(?i:{'|'.join(filters.STATE)}))\b", head)
+    if place:
+        out["city"], out["state"] = place[1].strip(), {v: k for k, v in filters.STATE.items()}.get(place[2], place[2]).title()
     take("github", r"(?:https?://)?(?:www\.)?github\.com/[\w-]+", head)
     take("school", r"[A-Z][\w.&'-]*(?: (?:of|at|the|and|[A-Z][\w.&'-]*))* (?:University|College|Institute)(?: of(?: [A-Z][\w&-]*)+)?|(?:University|College|Institute) of(?: [A-Z][\w&-]*)+", school)
     take("degree", r"(?:Bachelor|Master|Doctor|Associate)(?:'?s)?(?: of (?:Science|Arts|Engineering|Technology|Business Administration|Applied Science|Philosophy))?", school)

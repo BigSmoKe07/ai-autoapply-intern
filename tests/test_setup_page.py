@@ -84,11 +84,19 @@ def test_a_resume_is_scored_and_fills_the_boxes(server):
     resume = "Jordan Rivera\nLakeside, OH | (555) 010-0142 | jordan.rivera@example.edu | linkedin.com/in/jordan-rivera-example\nEducation\nLakeside University Expected May 2029\nBachelor of Science in Computer Science, GPA 3.7/4.0\n" + text
     code, got = server("POST", "/resume", resume.encode(), **{"X-Name": "my.txt"})
     assert code == 200 and 0 < got["resume"]["score"] <= 100 and len(got["resume"]["fix"]) == 3
-    assert {k: got["found"][k] for k in ("first_name", "last_name", "email", "school", "degree", "major", "gpa", "grad")} == {
-        "first_name": "Jordan", "last_name": "Rivera", "email": "jordan.rivera@example.edu", "school": "Lakeside University", "degree": "Bachelor of Science", "major": "Computer Science", "gpa": "3.7", "grad": "2029-05"}
+    assert {k: got["found"][k] for k in ("first_name", "last_name", "email", "city", "state", "school", "degree", "major", "gpa", "grad")} == {
+        "first_name": "Jordan", "last_name": "Rivera", "email": "jordan.rivera@example.edu", "city": "Lakeside", "state": "Ohio", "school": "Lakeside University", "degree": "Bachelor of Science", "major": "Computer Science", "gpa": "3.7", "grad": "2029-05"}
     assert server("GET", "/state")[1]["resume"]["name"] == "my.txt"
     code, got = server("POST", "/resume", b"x", **{"X-Name": "photo.png"})
     assert code == 400 and "use a PDF" in got["error"]
+
+
+@pytest.mark.parametrize("line, city, state", [
+    ("Brooklyn, New York | jordan@example.edu", "Brooklyn", "New York"), ("jordan@example.edu | St. Paul, MN 55101", "St. Paul", "Minnesota"), ("12 Oak Street, Austin, TX", "Austin", "Texas"),
+    ("Toronto, ON | jordan@example.edu", None, None), ("jordan@example.edu", None, None)])
+def test_the_place_on_a_resume(line, city, state):
+    got = setup_page.prefill(f"Jordan Rivera\n{line}\nEducation\nLakeside University")
+    assert (got.get("city"), got.get("state")) == (city, state)
 
 
 def test_every_question_is_well_formed():

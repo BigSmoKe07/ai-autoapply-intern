@@ -139,6 +139,7 @@ def test_legal_and_personal_questions_take_only_the_users_own_answer():
     assert answers.protected(q("Why Visa?"), st) and not answers.protected(q("Why Visa?"), st, "Visa")
     assert answers.protected(q("Please choose one", "US citizen", "Permanent resident"), st) and answers.protected(q("Please choose one", "Male", "Female"), st)
     vouch = q("Do you certify that all of this is true?", *YN)
+    assert answers.protected(q("Yes", "Yes", "No"), st) and answers.protected(q("Yes (2)", "Yes", "No"), st) and not answers.protected(q("Which team?", "Web", "Data"), st)  # a name that says nothing
     assert answers.protected(vouch, st) and not answers.protected(vouch, {**st, "terms_boxes": True})
 
 

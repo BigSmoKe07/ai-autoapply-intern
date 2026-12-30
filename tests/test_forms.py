@@ -214,6 +214,17 @@ def test_lists_and_choices_drawn_without_form_elements_are_filled(page):
     assert [q["value"] for q in forms.read(page)] == ["Choose not to disclose", "No"]
 
 
+def test_a_question_is_named_by_the_text_above_it_when_nothing_else_does(page):
+    choices = lambda name: "".join(f"<li><label><input type=radio name={name} required><span>{x}</span></label></li>" for x in ("Yes", "No"))
+    page.set_content(f"""<form><ul class=questions><li class=question><h3>Will you need a visa?<span>*</span></h3><ul>{choices("a")}</ul></li><li class=question><h3>Can you come to the office?</h3><ul>{choices("b")}</ul></li></ul>
+      <div><p>Why us?</p><p>Two lines are enough.</p><div><textarea required></textarea>0/300</div></div>
+      <div><p>Your term</p><input role=combobox aria-label="Select..."></div><div><p>Leave me</p><input></div></form>""")
+    assert [(q["key"], q["options"], q["required"]) for q in forms.read(page)] == [
+        ("Will you need a visa?", ["Yes", "No"], True), ("Can you come to the office?", ["Yes", "No"], True), ("Why us? Two lines are enough.", [], True), ("Your term", [], False)]
+    forms.fill(page, {"Will you need a visa?": "No", "Why us? Two lines are enough.": "Robots."})
+    assert [q["value"] for q in forms.read(page)] == ["No", "", "Robots.", ""]
+
+
 def test_a_corrected_checkbox_answer_replaces_the_old_one(browser):
     page = browser.new_page()
     page.set_content("<fieldset><legend>Race</legend><label><input type=checkbox checked>Not Latino</label><label><input type=checkbox>Latino (any country)</label></fieldset>")

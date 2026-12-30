@@ -70,14 +70,16 @@ READ = r"""() => {
     }
     return '';
   };
-  const above = g => {  // choices with no title of their own (Rippling): all the text over them, small print too, up to the next question
-    for (let x = up(g), i = 0; x && i < 8; x = up(x), i++) {
-      if (deep('input, textarea, select, [role=combobox], [role=radio]', x).some(c => !g.contains(c))) return '';
-      const at = T(x).lastIndexOf(T(g));
-      if (at > 0) return T(x).slice(0, at);
+  const above = (e, mine) => {  // a question whose title is not tied to it (Rippling, Breezy): all the text over it, small print too, up to the next question
+    for (let x = up(e), i = 0; x && i < 8; x = up(x), i++) {
+      if (deep('input:not([type=hidden]), textarea, select, [role=combobox], [role=radio]', x).some(c => !mine.includes(c))) return '';
+      const r = document.createRange(); r.setStart(x, 0); r.setEndBefore(e);
+      const t = inside(r.cloneContents()).replace(/\s+/g, ' ').trim();
+      if (/\p{L}{2}/u.test(t)) return t;
     }
     return '';
   };
+  const bland = s => /^(please )?(select|search|choose|pick|type)( (an?|one|your) (option|answer|value|item)| one| here)?\W*$/i.test(s);
   const star = s => /[*✱]/.test(s) || /\(required\)/i.test(s);
   const attached = e => {  // the file name a page shows once it has taken the upload and emptied the input
     if (e.files.length) return e.files[0].name;
@@ -102,7 +104,7 @@ READ = r"""() => {
       if (!box || !shown(e)) continue;
       let q = groups.get(box);
       if (!q) {
-        const raw = byId(box.getAttribute('aria-labelledby'), box) || box.getAttribute('aria-label') || T(box.querySelector('[slot=label-content]')) || near(box) || above(box) || T(e);
+        const raw = byId(box.getAttribute('aria-labelledby'), box) || box.getAttribute('aria-label') || T(box.querySelector('[slot=label-content]')) || near(box) || above(e, deep('input, [role=radio]', box)) || T(e);
         if (!raw || TRAP.test(raw)) continue;
         q = push(raw, 'buttons', {}, box.hasAttribute('required') || box.getAttribute('aria-required') === 'true'); groups.set(box, q);
       }
@@ -113,7 +115,7 @@ READ = r"""() => {
     }
     if (tag === 'DIV' && e.matches('[role=combobox]')) {  // a list drawn without form elements: Rippling, Material UI, which names it by its label and its own value
       const ids = (e.getAttribute('aria-labelledby') || '').split(/\s+/).filter(i => i !== e.id).join(' '), t = T(e);
-      const raw = byId(ids, e) || near(e) || e.getAttribute('aria-label');
+      const raw = byId(ids, e) || near(e) || above(e, [e]) || e.getAttribute('aria-label');
       if (!raw || TRAP.test(raw) || !shown(e) || e.getAttribute('aria-disabled') === 'true' || e.querySelector('input, select, textarea')) continue;
       e.dataset.aa = push(raw, 'listbox', {value: /^((please )?(select|choose)( (an?|one|your)\b.*)?)?\W*$/i.test(t) ? '' : t}, e.getAttribute('aria-required') === 'true').n;
       continue;
@@ -165,14 +167,18 @@ READ = r"""() => {
     if (type === 'radio' || type === 'checkbox') {
       const lab = e.labels && e.labels[0];
       if (!shown(e) && !shown(lab)) continue;
-      const box = e.closest('fieldset, [role=radiogroup], .application-question, [class*=fieldEntry], [data-automation-id^=formField]') ||
-                  (type === 'radio' ? e.closest('[class*=question], li') : null);
+      let box = e.closest('fieldset, [role=radiogroup], .application-question, [class*=fieldEntry], [data-automation-id^=formField]') ||
+                (type === 'radio' ? e.closest('[class*=question], li') : null);
+      const peers = type === 'radio' && e.name ? deep('input[type=radio]').filter(x => x.name === e.name && x.form === e.form) : [e];
+      const loose = peers.length > 1 && !(box && peers.every(x => box.contains(x)));  // Breezy: each choice is a list item of its own
+      if (loose) for (box = up(e); !peers.every(x => box.contains(x)); box = up(box));
       const many = type === 'radio' && box && new Set([...box.querySelectorAll('input[type=radio]')].map(x => x.name)).size > 1;
       const same = many && [...box.querySelectorAll('input[type=radio]')].find(x => x.name === e.name);
       const group = same || box || e;  // SMS and WhatsApp consent under one label are two questions
       let q = groups.get(group);
       if (!q) {
-        const raw = box ? ([T(box.querySelector('legend')), byId(box.getAttribute('aria-labelledby'), e), near(e), ...(box.innerText || '').split('\n')].find(clean)) : own(e);
+        let raw = box ? ([T(box.querySelector('legend')), byId(box.getAttribute('aria-labelledby'), e), near(e), ...(box.innerText || '').split('\n')].find(clean)) : own(e);
+        if (type === 'radio' && (loose || clean(raw || '') === clean(own(e)))) raw = above(lab && !(e.compareDocumentPosition(lab) & 4) ? lab : e, peers) || raw;
         if (!raw || TRAP.test(raw)) continue;
         q = push(raw, type, {}, must(e)); groups.set(group, q);
       }
@@ -187,6 +193,7 @@ READ = r"""() => {
     const place = e.matches('.location-input') && document.getElementById('selected-location');  // Lever empties this box unless a place is picked from its list
     let raw = (day || multi || place) && near(e) || own(e) || near(e) ||  // Gender and Race on SmartRecruiters are named only by their hint
               (e.getAttribute('role') === 'combobox' && !/^(search|select|type|start|choose|pick)/i.test(e.placeholder) ? e.placeholder : '');
+    if (raw ? bland(raw) : e.required || e.getAttribute('aria-required') === 'true') raw = above(e, [e]) || raw;
     if (tag === 'SELECT' && !own(e) && raw && /^(month|year|day)\b/i.test(T(e.options[0]))) raw = clean(raw) + ' ' + T(e.options[0]).replace(/\W+$/, '') + (star(raw) ? ' *' : '');
     const combo = place || e.getAttribute('role') === 'combobox' || e.getAttribute('aria-autocomplete') === 'list';
     const control = combo && e.closest('[class*=control]'), one = control && control.querySelector('[class*=single-value], [class*=singleValue]');

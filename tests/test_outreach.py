@@ -63,8 +63,8 @@ def test_only_applied_jobs_are_ready_and_old_ones_drop(conn):
     with pytest.raises(ValueError):
         o.approve(conn, [m], D)
     conn.execute("UPDATE postings SET status='applied'")
-    assert [r["id"] for r in o.ready(conn, "2026-12-27")] == [m]
-    assert o.ready(conn, "2026-12-28") == []
+    assert [r["id"] for r in o.ready(conn, "2026-12-31")] == [m]
+    assert o.ready(conn, "2027-01-01") == []
     assert conn.execute("SELECT status FROM messages").fetchone()[0] == "dropped"
 
 

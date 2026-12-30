@@ -4,7 +4,7 @@ import io
 from datetime import date, timedelta
 from html import escape
 
-from autoapply import outreach, paths
+from autoapply import apply, outreach, paths
 
 OUTCOMES = ("interview", "offer", "rejected")
 NAMES = {"": "Waiting", "interview": "Interview", "offer": "Offer", "rejected": "Rejected"}
@@ -42,10 +42,13 @@ def render(conn, mode="me", today=None):
     today = today or date.today()
     jobs = lambda s: conn.execute("SELECT company, title, location, url, fit, fit_reason, note, warnings FROM postings WHERE status=? ORDER BY fit DESC", (s,)).fetchall()
     ready = {"me": "Read each form in its tab, then press Submit there.", "ask": "Run /send in Claude Code to read the answers and approve them.", "auto": "These go out on the next run."}[mode]
+    ready += f" The forms wait {apply.TAB_DAYS} days in the tool's browser window. Closing it loses them."
     parts = [("white", "Ready to submit", ready, [_job(r, r["note"] or r["fit_reason"]) for r in jobs("filled")]),
              ("yellow", "Needs you", "Something on the form is yours to answer.", [_job(r, r["note"]) for r in jobs("needs_you")]),
              ("yellow", "Check by hand", "It is not certain these were sent.", [_job(r, r["note"]) for r in jobs("check_first")]),
-             ("pink", "Messages", "None is sent before you approve it with /send.", [_message(m) for m in outreach.waiting(conn)]),
+             ("white", "Too late", "", [_job(r, r["note"]) for r in conn.execute("SELECT company, title, location, url, fit, note, warnings FROM postings WHERE status='expired' AND filled_at>=? ORDER BY filled_at DESC",
+                                                                        ((today - timedelta(days=21)).isoformat(),))]),
+             ("pink", "Messages", f"None is sent before you approve it with /send. After {outreach.WAIT_DAYS} days a draft is dropped.", [_message(m) for m in outreach.waiting(conn)]),
              ("yellow", "Questions for you", "", [f"<div class=row>{escape(r['text'])}</div>" for r in conn.execute("SELECT text FROM questions WHERE later=0 ORDER BY asked")])]
     body = "".join(f"<section class={c}><h2>{t} <span>{len(rows)}</span></h2>" + (f"<p class=none>{hint}</p>" if hint else "") + "".join(rows) + "</section>" for c, t, hint, rows in parts if rows)
     done = _applied(conn)

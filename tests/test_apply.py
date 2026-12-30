@@ -155,8 +155,8 @@ def test_sync(conn, ctx):
     job(conn, "sent", "filled", tab=tab("<h1>Thank you for applying!</h1>"), filled_at=day)
     job(conn, "trap", "filled", tab=tab("<p>Thank you for applying. Fill this in:</p><label>Name<input></label>"), filled_at=day)
     job(conn, "gone", "filled", tab="nope", filled_at=day)
-    job(conn, "old", "needs_you", tab=tab("<label>Name<input></label>"), filled_at="2026-12-20T09:00")
-    job(conn, "shut", "filled", tab="nope", filled_at="2026-12-20T09:00")  # a closed tab waits longer: it may have been submitted
+    job(conn, "old", "needs_you", tab=tab("<label>Name<input></label>"), filled_at="2026-12-16T09:00")
+    job(conn, "shut", "filled", tab="nope", filled_at="2026-12-16T09:00")  # a closed tab waits longer: it may have been submitted
     job(conn, "text", "check_first", tab=tab("<p>Every application received by Jan 5 is reviewed.</p>"), filled_at=day)
     job(conn, "cut", "tailored", tab=tab("<label>Name<input></label>"))
     job(conn, "died", "submitting", tab=tab("<label>Name<input></label>"), filled_at=day)  # the run stopped after the click

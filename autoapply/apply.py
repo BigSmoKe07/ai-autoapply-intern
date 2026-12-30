@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlparse
 from autoapply import answers, boards, db, forms, keys, paths, profile, settings, tailor, window, workday
 
 SF_HOSTS = (".successfactors.com", ".successfactors.eu", ".sapsf.com", ".sapsf.eu")
-TAB_DAYS, GONE_DAYS = 3, 7
+TAB_DAYS, GONE_DAYS = 7, 14
 OPEN = ("filled", "needs_you", "check_first")  # these jobs have a tab
 NEXT = ("next", "continue", "save and continue", "save & continue")
 VERIFY = "Workday wants the account confirmed by email"
@@ -307,7 +307,7 @@ def sync(conn, ctx, now=None):
         elif r["status"] in ("picked", "tailored") or page and r["status"] != "check_first" and workday.dropped(page):
             out["unfinished"].append(info)
         elif old:
-            mark(conn, r["id"], "expired")
+            mark(conn, r["id"], "expired", f"Not known to be submitted after {days} days. To fill it again: /apply with its link.")
             if page:
                 page.close()
             out["expired"].append(info)

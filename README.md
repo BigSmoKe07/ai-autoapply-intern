@@ -62,6 +62,8 @@ You choose on the setup page.
 | It does, after I approve | You see every answer. After your yes it sends exactly those. A changed answer needs a new yes. |
 | It does, without asking | It sends applications you have not read, in your name, up to your daily limit. |
 
+The forms wait in a browser window of the tool's own, so sign in to job sites there. Keep it open, because closing it loses the forms. After 7 days a form nobody submitted is closed, and the today page lists it.
+
 A legal question you did not answer stays open for you, and so does a CAPTCHA. The tool presses Submit at most once per job.
 
 ## What it asks once
@@ -77,7 +79,7 @@ Applications ask the same things again and again, so the setup page asks 93 ques
 | Follow-ups | 1, after 7 days | 0 to 2, after 5 to 30 days |
 | A day | 10 emails, 10 on LinkedIn | up to 25 and 15 |
 
-A message says who you are and why you write to this person, and asks one question. The formats are in [rules/outreach.md](rules/outreach.md). Nothing goes out before you said yes to its text. Email goes through the mail account you connect to Claude. Without one you get the text to send yourself.
+A message says who you are and why you write to this person, and asks one question. The formats are in [rules/outreach.md](rules/outreach.md). Nothing goes out before you said yes to its text, and a draft left for 7 days is dropped. Email goes through the mail account you connect to Claude. Without one you get the text to send yourself.
 
 **LinkedIn messages are off until you turn them on.** LinkedIn has no official way to send them, so this uses the calls its own website makes. LinkedIn's terms forbid that, and it can restrict or close your account.
 

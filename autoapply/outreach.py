@@ -6,7 +6,7 @@ from autoapply import settings
 from autoapply.db import check_day
 
 PER_COMPANY, COMPANY_DAYS = 2, 30  # more than two people in a month reads as a mass mailing
-WAIT_DAYS = 3  # a draft nobody approved is dropped after this
+WAIT_DAYS = 7  # a draft nobody approved is dropped after this
 FOLLOWUP_WORDS = 50
 CHANNELS = ("email", "linkedin_invite", "linkedin_msg")
 _PROFILE = re.compile(r"https://(?:www\.)?linkedin\.com/in/[\w%-]+/?")

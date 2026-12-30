@@ -22,7 +22,7 @@ An email address is only used when it is published on the company's own page or 
     <name>
     <one link>
 
-**LinkedIn invite**: no note. A free account may add only a few a month.
+**LinkedIn invite**: no note, because a free account may add one to only a few invites a month.
 
 **LinkedIn message**, about 150 characters, after they accept:
 

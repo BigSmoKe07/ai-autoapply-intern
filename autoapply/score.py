@@ -65,9 +65,10 @@ def parse(text):
     lines = [x for x in (re.sub(r"\s+", " ", x).strip() for x in _clean(text).splitlines()) if x]
     wide = max((len(x) for x in lines), default=0)
     doc, sec, entry, held, open_, last = {"head": [], "sections": []}, None, None, [], False, ""
+    drawn = not any(map(_BULLET.match, lines))  # a PDF made by a browser draws the dots, and its text has none
     for line in lines:
         kind = _heading(line)
-        mark = _BULLET.match(line)
+        mark = _BULLET.match(line) or drawn and entry and sec["kind"] != "education" and _opening(line)[1] in ("past", "weak") and not _DATE.search(line) and re.match("", line)
         if kind:
             sec, entry, held, open_ = {"kind": kind, "title": line, "lines": [], "entries": []}, None, [], False
             doc["sections"].append(sec)

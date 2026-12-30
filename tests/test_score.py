@@ -89,6 +89,11 @@ def test_a_bullet_that_runs_over_two_lines_is_one_bullet():
     assert [len(e["bullets"]) for e in sec["entries"]] == [2, 1] and sec["entries"][0]["bullets"][0].endswith("saves time")
 
 
+def test_dots_that_a_pdf_only_draws(good):
+    bullets = lambda text: [(e["dates"], e["bullets"]) for s in score.parse(text)["sections"] for e in s["entries"]]
+    assert bullets(good.replace("• ", "")) == bullets(good) and "•" in good
+
+
 def test_keywords_come_from_the_role_or_from_one_posting(good):
     r = score.grade(good, posting="We use Kotlin, Python and Kafka.")
     assert set(r["keywords"]["have"]) == {"Python"} and set(r["keywords"]["missing"]) == {"Kafka", "Kotlin"}

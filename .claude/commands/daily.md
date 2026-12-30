@@ -40,7 +40,7 @@ A letter whenever the posting asks for one or the form has a place for it: `rule
 
 For each filled job: `aa review '<id>'`. Every answer must be backed by the user's files; if one is not, `aa mark '<id>' needs_you --note "<which>"`. Else `aa submit '<id>'`. When it says `check_first`, leave it alone.
 
-## 7. Messages, for the best 10 filled or applied jobs
+## 7. Messages, for the best 10 jobs filled or applied to in the last 3 days
 
 Only when `emails` or `linkedin_send` is on. By `rules/outreach.md`:
 

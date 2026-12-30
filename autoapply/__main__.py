@@ -117,11 +117,11 @@ def _shortlist(a):
     for r in jobs.refresh(conn, jobs.shortlist(conn, st, 2 * a.limit), st):
         d = db.row(conn, r["id"])
         out.append({k: d[k] for k in ("id", "company", "title", "location", "url", "role", "visa", "season", "posted", "warnings")} | {"description": (d["description"] or "").strip()[:MAX_TEXT]}
-                   | ({"signs": s} if (s := ghosts.signs(conn, d, past)) else {}) | ({"you_know": who} if (who := connections.known(conn, d["company"])) else {}) | (sponsors.about(d["company"], d["description"] or "", h1b) if visa else {}))
+                   | ({"signs": s} if (s := ghosts.signs(conn, d, past)) else {}) | ({"you_know": who} if (who := connections.known(conn, d["company"])) else {}) | ({"h1b": sponsors.h1b(d["company"], h1b)} if h1b else {}) | ({"e_verify": True} if visa and sponsors.says_e_verify(d["description"] or "") else {}))
     out = sorted(out, key=lambda r: not r["description"])[:a.limit]  # what can be read now comes first
     file = paths.private("tmp", "shortlist.json")
     paths.save_json(file, out)
-    return {"count": len(out), "file": str(file), "no_description": [r["id"] for r in out if not r["description"]]}
+    return {"count": len(out), "file": str(file), "no_description": [r["id"] for r in out if not r["description"]], **({"h1b": sponsors.h1b("", None)} if visa and not h1b else {})}
 
 
 def _read(a):

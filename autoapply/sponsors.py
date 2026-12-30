@@ -85,6 +85,9 @@ def h1b(company, t):
             + (f"; names that begin the same: {', '.join(near)}" if near else ""))
 
 
+def says_e_verify(text):
+    return bool(_E_VERIFY.search(text) and not _NOT.search(text))
+
+
 def about(company, text="", t=None):
-    says = _E_VERIFY.search(text) and not _NOT.search(text)
-    return {"h1b": h1b(company, t), "e_verify": "the posting says the company uses it" if says else f"the posting does not say so; look it up: {E_VERIFY}"}
+    return {"h1b": h1b(company, t), "e_verify": "the posting says the company uses it" if says_e_verify(text) else f"the posting does not say so; look it up: {E_VERIFY}"}

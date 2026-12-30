@@ -54,6 +54,13 @@ def _mine():
         return frozenset()
 
 
+def _key(conn, p):
+    """One job on two lists has one key, also when only one list writes the season. Two seasons are two jobs."""
+    key = filters.dedup_key(p.company, p.title, p.location)
+    old = conn.execute("SELECT title FROM postings WHERE dedup_key=?", (key,)).fetchone()
+    return " ".join([key, *sorted(set().union(*filters.term(p.title)))]) if old and filters.other_term(old["title"], p.title) else key
+
+
 def ingest(conn, posts, st, day=None):
     """Store the postings this user can use. Returns the ids that are new."""
     out, mine = [], _mine()
@@ -67,7 +74,7 @@ def ingest(conn, posts, st, day=None):
             if v == "blocked":
                 continue
             p.description = text
-            key = filters.dedup_key(p.company, p.title, p.location)
+            key = _key(conn, p)
             cur = conn.execute(f"INSERT OR IGNORE INTO postings ({COLS.replace(', status', '')}, dedup_key, description) VALUES ({','.join('?' * 15)})",
                                (p.id, p.source, p.company, p.title, p.location, p.url, filters.season(p.title, text, st["terms"]), v, rank(p, st, mine),
                                 role_of(p.title, st["roles"]), "\n".join(warnings), p.posted, day or today(), key, text))
@@ -118,16 +125,20 @@ def add(conn, st, items):
         if not f["company"] or not f["title"]:
             out.append({"url": url, "error": "company and title are needed; read the page and give them"})
             continue
-        id = boards.job_id(url) or "link:" + re.sub(r"\W+", "-", f"{f['company']} {f['title']} {f['location']}".casefold()).strip("-")[:120]
+        number = boards.job_id(url)
+        id = number or "link:" + re.sub(r"\W+", "-", f"{f['company']} {f['title']} {f['location']}".casefold()).strip("-")[:120]
         text, warnings = filters.sanitize(f["description"])
         p = Posting("link", id, f["company"], f["title"], f["location"], url, text, stamp(str(d.get("posted") or "")))
         # asked for by name, so no filter drops it; what a filter would say comes along as a note
-        v = filters.visa(text, st["status"]) if text.strip() else "flag"
+        v, key = filters.visa(text, st["status"]) if text.strip() else "flag", _key(conn, p)
+        twin = conn.execute("SELECT url FROM postings WHERE dedup_key=?", (key,)).fetchone()
+        if twin and number and boards.job_id(twin["url"]) not in (None, number):
+            key = id  # two openings with one title in one city
         conn.execute(f"INSERT OR IGNORE INTO postings ({COLS.replace(', status', '')}, dedup_key, description) VALUES ({','.join('?' * 15)})",
                      (id, p.source, p.company, p.title, p.location, url, filters.season(p.title, text, st["terms"]), v, rank(p, st, _mine()), role_of(p.title, st["roles"]) or st["roles"][0],
-                      "\n".join(warnings), p.posted, today(), filters.dedup_key(p.company, p.title, p.location), text))
-        row = conn.execute("SELECT id, company, title, location, url, visa, season, status, warnings FROM postings WHERE id=? OR dedup_key=?",
-                           (id, filters.dedup_key(p.company, p.title, p.location))).fetchone()
+                      "\n".join(warnings), p.posted, today(), key, text))
+        row = conn.execute("SELECT id, company, title, location, url, visa, season, status, warnings FROM postings WHERE id=? OR dedup_key=? ORDER BY id=? DESC",
+                           (id, key, id)).fetchone()
         out.append({**dict(row), "has_description": bool(text.strip())})
     conn.commit()
     return out
@@ -140,12 +151,14 @@ def _new(conn, st, now=None):
 
 
 def _once(conn, rows):
-    """One row for each job title at a company: the same internship in five cities is one application, and never a second one."""
-    key = lambda r: filters.dedup_key(r["company"], r["title"], "")
-    taken, out = {key(r) for r in conn.execute("SELECT company, title FROM postings WHERE status NOT IN ('new', 'dropped', 'closed')")}, []
+    """One row for each job title and season at a company: the same internship in five cities is one application, and never a second one."""
+    taken, out = {}, []
+    titles = lambda r: taken.setdefault(filters.dedup_key(r["company"], r["title"], ""), [])
+    for r in conn.execute("SELECT company, title FROM postings WHERE status NOT IN ('new', 'dropped', 'closed')"):
+        titles(r).append(r["title"])
     for r in rows:
-        if key(r) not in taken:
-            taken.add(key(r))
+        if all(filters.other_term(t, r["title"]) for t in titles(r)):
+            titles(r).append(r["title"])
             out.append(r)
     return out
 

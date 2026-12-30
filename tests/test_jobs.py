@@ -37,6 +37,14 @@ def test_the_same_job_is_stored_once_and_the_employers_link_wins(conn, st):
     assert conn.execute("SELECT url, description FROM postings").fetchall()[0][:] == (GH, "We use Python.")
 
 
+def test_the_summer_and_the_fall_internship_are_two_jobs(conn, st):
+    st = {**st, "terms": ["Summer 2027", "Fall 2027"]}
+    fall = "Software Engineer Intern, Fall 2027"
+    assert add(conn, st, post(), post("greenhouse:2", fall), post("lever:3", fall.replace(",", " -")), post("lever:4", "Software Engineer Intern")) == ["greenhouse:1", "greenhouse:2"]
+    conn.execute("UPDATE postings SET status='applied' WHERE id='greenhouse:1'")
+    assert [r["id"] for r in jobs.shortlist(conn, st, 5, NOW)] == ["greenhouse:2"]
+
+
 def test_one_bad_posting_does_not_lose_the_rest(conn, st, capsys):
     assert add(conn, st, post(title=None), post("greenhouse:2", company="Fine")) == ["greenhouse:2"] and "skipped greenhouse:1" in capsys.readouterr().err
 
@@ -107,6 +115,7 @@ def test_add_by_link(conn, st, monkeypatch):
     good, closed, insecure, unknown, named = jobs.add(conn, st, [{"url": GH}, {"url": GH + "/shut"}, {"url": "javascript:alert(1)"}, {"url": "https://x.test/job"}, {"url": "https://x.test/job", "title": "Robot Intern", "company": "X"}])
     assert good["id"] == "greenhouse:123" and good["has_description"] and "closed" in closed["error"] and "https://" in insecure["error"] and "title are needed" in unknown["error"]
     assert named["id"] == "link:x-robot-intern"
+    assert [jobs.add(conn, st, [{"url": GH.replace("123", n)}])[0]["id"] for n in ("124", "123")] == ["greenhouse:124", "greenhouse:123"]  # two openings with one title
 
 
 @pytest.mark.parametrize("url, id", [

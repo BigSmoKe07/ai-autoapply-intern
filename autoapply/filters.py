@@ -63,12 +63,17 @@ def _years(text):
     return set(_YEAR.findall(text)) | {"20" + yy for yy in _SHORT_RANGE.findall(text)}
 
 
+def term(title):
+    """The seasons and the years a title names."""
+    return {s.lower().replace("autumn", "fall") for s in _SEASON.findall(title)}, _years(title)
+
+
 def season(title, text, terms):
     """Is this one of the wanted seasons, such as "Summer 2027"? yes, no or maybe. "no" comes from the title only."""
     if not _INTERN.search(title):
         return "no"
     wanted = [t.lower().split() for t in terms]
-    years, seasons = _years(title), {s.lower().replace("autumn", "fall") for s in _SEASON.findall(title)}
+    seasons, years = term(title)
     if years and not years & {y for _, y in wanted} or seasons and not seasons & {s for s, _ in wanted}:
         return "no"
     if years and seasons and not any(s in seasons and y in years for s, y in wanted):
@@ -179,6 +184,11 @@ def sanitize(text):
     if n:
         warnings.append("invisible characters removed")
     return text, warnings
+
+
+def other_term(a, b):
+    """Both titles name a season or a year and they differ: the summer and the fall internship are two jobs."""
+    return any(x and y and not x & y for x, y in zip(term(a), term(b), strict=True))
 
 
 def dedup_key(company, title, location):

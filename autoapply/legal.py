@@ -69,6 +69,9 @@ def _work(t, a, label, job):
     if not free and re.search(r"sponsor|visa|\brequir", t) or not anyone and re.search("restrict|limit", t) or "without" in t and not (free or anyone) or re.match(r"(?:is|does|has|was) ", t):
         return None
     later = re.search(r"future|time limit|permanent|indefinite|(?:entire|full|whole) (?:duration|length|term|period)|duration of|throughout|continu", t)
+    for s in _sentences(label):  # small print narrows the question: "must be authorized permanently", "not with an F-1"
+        s = norm(s) if "?" not in s else ""
+        later = later or re.search(r"permanent|without\b.{0,80}(?:sponsor|visa)", s) or _STUDENT.search(s) and _NO.search(s)
     need = ["work_now", *["work_any"] * bool(anyone), *["work_without"] * bool(free or later)]
     if all(a.get(k) == "Yes" for k in need):
         return need[-1], "Yes"

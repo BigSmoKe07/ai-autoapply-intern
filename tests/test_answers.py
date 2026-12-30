@@ -48,6 +48,8 @@ STUDENT = {**CITIZEN, "sponsor": "Yes", "sponsor_named": "Yes", "work_without": 
     ("Are you legally authorized to work in the United States?", "Yes", "Yes"),
     ("Are you presently authorized under U.S. immigration laws to work for Acme?", "Yes", "Yes"),
     ("We cannot provide visa sponsorship. Are you legally authorised to work in the US?", "Yes", "Yes"),
+    ("Are you legally authorized to work in the U.S.? Candidates must be permanently authorized, and without sponsorship now or in the future.", "Yes", None),
+    ("Are you authorized to work in the US? You are likely NOT eligible with one of these: F-1 Visa (OPT), H-1B.", "Yes", None),
     ("Do you have the unrestricted right to work in the United States?", "Yes", "No"),
     ("Are you authorized to work in the US for any U.S. employer, now and in the future?", "Yes", "No"),
     ("Are you authorized to work in the US without sponsorship?", "Yes", None),  # today, or later too?

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Setup, AI AutoApply Intern</title>
+<style>
+/* A multi-part paper form: the colour of a sheet says where its answers go. Answers show in pen blue. */
+:root{color-scheme:light;--ink:#1d2329;--pen:#1c3faa;--rule:#59646e;--hair:#b9c1c7;--desk:#cfd7da;--white:#fff;--yellow:#fdf1a9;--pink:#fbdce2;--bad:#a81330;
+ --text:"Avenir Next","Segoe UI",Roboto,"Noto Sans",sans-serif;--label:"Avenir Next Condensed","Arial Narrow","Roboto Condensed","Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.45 var(--text)}
+.desk{max-width:1080px;margin:0 auto;padding:40px 24px 120px;display:grid;grid-template-columns:220px minmax(0,1fr);gap:0 40px}
+header{grid-column:2;margin-bottom:28px;max-width:640px}
+h1{font-size:40px;line-height:1.05;margin:0 0 10px;letter-spacing:-.02em;font-weight:700}
+header p{margin:0 0 8px}
+nav{grid-row:1/9;position:sticky;top:40px;align-self:start;font:16px/1.25 var(--label)}
+nav a{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;margin-bottom:3px;color:inherit;text-decoration:none;background:var(--sheet);border-left:3px solid var(--rule)}
+nav a:hover{text-decoration:underline}nav span{color:var(--rule)}
+nav p{margin:18px 0 0;font:14px/1.4 var(--text)}
+main{min-width:0}
+.white{--sheet:var(--white)}.yellow{--sheet:var(--yellow)}.pink{--sheet:var(--pink)}
+section{background:var(--sheet);border:2px solid var(--ink);margin-bottom:26px;scroll-margin-top:20px}
+section>div:first-child{padding:16px 16px 14px;border-bottom:2px solid var(--ink)}
+h2{font-size:22px;line-height:1.15;margin:0}section p{margin:6px 0 0;max-width:66ch;font-size:15px}
+.cells{display:grid;grid-template-columns:1fr 1fr}
+.cell{border:0;margin:0;padding:8px 12px 10px;min-width:0;border-bottom:1px solid var(--rule);border-right:1px solid var(--rule);margin-right:-1px;margin-bottom:-1px}
+.wide{grid-column:1/-1}
+.cell:focus-within{box-shadow:inset 0 0 0 2px var(--pen)}
+.cell label.ask,.cell legend{display:block;float:left;width:100%;padding:0;font:15px/1.25 var(--label);margin-bottom:4px}
+.cell .in{clear:both}
+.need::after{content:" (needed)";color:var(--bad)}
+input:not([type=radio]):not([type=checkbox]),select,textarea{width:100%;border:0;border-bottom:1px solid var(--hair);background:transparent;color:var(--pen);font:600 17px/1.4 var(--text);padding:3px 0;border-radius:0;outline:0}
+textarea{min-height:76px;resize:vertical;font-weight:500;font-size:16px}select{padding:4px 0}
+::placeholder{color:#6d7780;font-weight:400}
+.pick{display:flex;flex-wrap:wrap;gap:4px 20px}.pick.tall{display:grid;gap:5px}.pick.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.pick label{display:flex;gap:7px;align-items:baseline;cursor:pointer}.pick input{accent-color:var(--pen);width:16px;height:16px;flex:none;transform:translateY(2px);margin:0}
+.pick label:has(:checked){color:var(--pen);font-weight:600}
+.pick input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
+.help{font-size:14px;color:#46515a;margin-top:5px;clear:both}.warn{font-size:14px;font-weight:600;color:var(--bad);margin-top:5px}
+.from::after{content:"from your resume, check it";font-size:13px;color:#46515a}
+#drop{display:block;padding:18px 16px;border:2px dashed var(--ink);background:var(--yellow);margin-bottom:26px;cursor:pointer}
+#drop.over{background:#fbe66e}#drop b{font-size:18px}#drop input{position:absolute;opacity:0;width:1px;height:1px}#drop:focus-within{outline:3px solid var(--pen);outline-offset:2px}
+#drop ul{margin:8px 0 0;padding-left:20px;font-size:15px}
+footer{position:fixed;inset:auto 0 0;background:var(--ink);color:#fff}
+footer div{max-width:1080px;margin:0 auto;padding:12px 24px;display:flex;gap:20px;align-items:center;justify-content:flex-end}
+footer a{color:#fff}button{font:600 17px var(--text);background:#fff;color:var(--ink);border:0;padding:10px 22px;cursor:pointer}button:hover{background:var(--yellow)}
+.end{grid-column:1/-1;background:var(--white);border:2px solid var(--ink);padding:40px;max-width:640px;margin:12vh auto}.end code{font-weight:600;color:var(--pen)}
+@media(max-width:820px){.desk{display:block;padding:24px 14px 110px}nav{display:none}.cells{grid-template-columns:1fr}h1{font-size:32px}}
+</style>
+<div class="desk" id="desk">
+<nav aria-label="Sheets"></nav>
+<header>
+<h1>Fill this in once</h1>
+<p>Application forms ask the same questions again and again. Answer them here and they are filled in for you. Skip what you like: a question without an answer is left for you on the form.</p>
+<p>It is saved as you type, in the <b>private</b> folder on this computer.</p>
+</header>
+<main></main>
+</div>
+<footer><div><span id="note" role="status"></span><button id="finish">Finish setup</button></div></footer>
+<script>
+const key = new URLSearchParams(location.search).get('k'), $ = (s, r = document) => r.querySelector(s), el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
+const call = async (path, body, head = {}) => { const r = await fetch(path, {method: body === undefined ? 'GET' : 'POST', body, headers: {'X-Key': key, ...head}}); const j = await r.json(); if (!r.ok) throw new Error(j.error); return j; };
+const WHERE = {white: 'White sheets go on application forms.', yellow: 'The yellow sheet is for your resume and letters.', pink: 'Pink sheets tell the tool what to do. They are never sent.'};
+let S, waiting = {answers: {}, settings: {}}, timer, busy = Promise.resolve();
+const value = q => (q.to === 'settings' ? S.settings : S.answers)[q.id] ?? '';
+const filled = q => { const v = value(q); return Array.isArray(v) ? v.length > 0 : String(v) !== ''; };
+
+function set(q, v) {
+  (q.to === 'settings' ? S.settings : S.answers)[q.id] = v;
+  (q.to === 'settings' ? waiting.settings : waiting.answers)[q.id] = v;
+  $('#cell-' + q.id).classList.remove('from');
+  clearTimeout(timer); timer = setTimeout(send, 500); count();
+}
+function send() {
+  const now = waiting; waiting = {answers: {}, settings: {}};
+  busy = busy.then(() => call('/save', JSON.stringify(now))).then(r => { mark(r.wrong, [...Object.keys(now.answers), ...Object.keys(now.settings)]); say('Saved'); })
+    .catch(e => { waiting = {answers: {...now.answers, ...waiting.answers}, settings: {...now.settings, ...waiting.settings}}; say('Not saved. Is the terminal still running the setup?'); });
+  return busy;
+}
+const say = t => $('#note').textContent = t;
+function mark(wrong, ids) { for (const id of ids) { const c = $('#cell-' + id); if (!c) continue; c.querySelector('.warn')?.remove(); if (wrong[id]) c.append(el('div', {className: 'warn', textContent: wrong[id]})); } }
+
+function cell(q) {
+  const v = value(q), id = 'q-' + q.id, kind = q.type || 'text', many = kind === 'multi', opts = kind === 'yesno' ? [['Yes', 'Yes'], ['No', 'No']] : q.options;
+  const radios = kind === 'yesno' || kind === 'choice' && opts.length < 6 || many;
+  const wide = kind === 'textarea' || many || kind === 'choice' && opts.some(o => o[1].length > 24) || q.ask.length > 62;
+  const box = el(radios ? 'fieldset' : 'div', {id: 'cell-' + q.id, className: 'cell' + (wide ? ' wide' : '')});
+  box.append(radios ? el('legend', {textContent: q.ask, className: q.need ? 'need' : ''}) : el('label', {htmlFor: id, textContent: q.ask, className: 'ask' + (q.need ? ' need' : '')}));
+  let input;
+  if (radios) {
+    const list = many || q.need || q.to === 'settings' || q.default !== undefined ? opts : [...opts, ['', 'Leave it for me']];
+    input = el('div', {className: 'in pick' + (many && opts.length > 6 ? ' grid' : opts.some(o => o[1].length > 24) ? ' tall' : '')});
+    for (const [val, text] of list) {
+      const i = el('input', {type: many ? 'checkbox' : 'radio', name: id, value: val, checked: many ? v.includes(val) : String(v) === val});
+      i.onchange = () => { if (!many) return set(q, val); const had = value(q).filter(x => x !== val); set(q, i.checked ? [...had, val] : had); };
+      input.append(el('label', {}, i, el('span', {textContent: text})));
+    }
+  } else if (kind === 'choice') {
+    input = el('select', {id, className: 'in'}, ...(q.default ? [] : [el('option', {value: '', textContent: 'Leave it for me'})]), ...opts.map(([val, text]) => el('option', {value: val, textContent: text})));
+    input.value = v; input.onchange = () => set(q, input.value);
+  } else {
+    input = el(kind === 'textarea' ? 'textarea' : 'input', {id, className: 'in'});
+    if (kind !== 'textarea') { input.type = ['email', 'tel', 'date', 'month', 'number'].includes(kind) ? kind : 'text'; if (input.type === 'text' && kind === 'month') input.placeholder = '2029-05'; if (input.type === 'text' && kind === 'date') input.placeholder = '2027-06-01'; }
+    input.value = Array.isArray(v) ? v.join(', ') : v; input.oninput = () => set(q, input.value);
+  }
+  box.append(input);
+  if (q.help) { box.append(el('div', {className: 'help', id: id + '-help', textContent: q.help})); if (!radios) input.setAttribute('aria-describedby', id + '-help'); }
+  return box;
+}
+
+function drop() {
+  const file = el('input', {type: 'file', accept: '.pdf,.txt,.md'}), text = el('div'), box = el('label', {id: 'drop'}, text, file);
+  const show = r => text.replaceChildren(...(r ? [el('b', {textContent: r.name + ': ' + r.score + ' of 100, ' + r.band}), ...(r.fix.length ? [el('ul', {}, ...r.fix.map(f => el('li', {textContent: f})))] : [])]
+    : [el('b', {textContent: 'Start with your resume'}), el('div', {textContent: 'Drop the PDF here or press to choose it. You get its score, and the boxes it can answer are filled in.'})]));
+  const take = async f => {
+    if (!f) return;
+    say('Reading ' + f.name);
+    try {
+      const r = await call('/resume', f, {'X-Name': encodeURIComponent(f.name).replace(/%20/g, ' ')});
+      show(r.resume); const now = [];
+      for (const q of S.groups.flatMap(g => g.questions)) if (r.found[q.id] && !filled(q)) { set(q, r.found[q.id]); now.push(q); }
+      for (const q of now) { const c = cell(q); c.classList.add('from'); $('#cell-' + q.id).replaceWith(c); }
+      say(now.length + ' answers taken from your resume');
+    } catch (e) { say(e.message); }
+  };
+  file.onchange = () => take(file.files[0]);
+  box.ondragover = e => { e.preventDefault(); box.classList.add('over'); }; box.ondragleave = () => box.classList.remove('over');
+  box.ondrop = e => { e.preventDefault(); box.classList.remove('over'); take(e.dataTransfer.files[0]); };
+  show(S.resume); return box;
+}
+
+function count() {
+  S.groups.forEach((g, i) => $('#n' + i).textContent = g.questions.filter(filled).length + ' of ' + g.questions.length);
+}
+function draw() {
+  $('nav').append(...S.groups.map((g, i) => el('a', {href: '#s' + i, className: g.sheet}, el('b', {textContent: g.title}), el('span', {id: 'n' + i}))), ...Object.values(WHERE).map(t => el('p', {textContent: t})));
+  $('main').append(drop(), ...S.groups.map((g, i) => el('section', {id: 's' + i, className: g.sheet}, el('div', {}, el('h2', {textContent: g.title}), g.note ? el('p', {textContent: g.note}) : null), el('div', {className: 'cells'}, ...g.questions.map(cell)))));
+  count();
+}
+$('#finish').onclick = async () => {
+  clearTimeout(timer); const now = waiting; waiting = {answers: {}, settings: {}}; await busy;
+  try {
+    const r = await call('/finish', JSON.stringify(now));
+    mark(r.wrong, Object.keys(r.wrong));
+    if (r.open.length || Object.keys(r.wrong).length) {
+      const id = Object.keys(r.wrong)[0] || r.open[0][0];
+      $('#cell-' + id).scrollIntoView({block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+      $('#cell-' + id + ' :is(input,select,textarea)').focus({preventScroll: true});
+      say(r.open.length ? 'Still needed: ' + r.open.map(x => x[1]).join(', ') : 'One answer needs a look'); return;
+    }
+    $('footer').remove();
+    $('#desk').replaceChildren(el('div', {className: 'end'}, el('h1', {textContent: 'Your answers are saved'}), el('p', {textContent: 'Close this tab and go back to Claude Code. It reads your resume next and asks about what is missing.'}), el('p', {}, 'To change an answer later, run ', el('code', {textContent: 'uv run autoapply setup'}), ' again.')));
+  } catch (e) { say(e.message); }
+};
+addEventListener('beforeunload', () => { if (Object.keys(waiting.answers).length + Object.keys(waiting.settings).length) fetch('/save', {method: 'POST', body: JSON.stringify(waiting), headers: {'X-Key': key}, keepalive: true}); });
+call('/state').then(s => { S = s; draw(); }).catch(e => { $('main').textContent = e.message; });
+</script>
+</html>

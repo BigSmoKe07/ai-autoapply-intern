@@ -1,0 +1,117 @@
+[
+ {"title": "About you", "sheet": "white", "note": "Exactly as you want it on an application.", "questions": [
+  {"id": "first_name", "ask": "First name", "need": true},
+  {"id": "last_name", "ask": "Last name", "need": true},
+  {"id": "preferred_name", "ask": "Preferred name", "help": "Only if it differs from your first name."},
+  {"id": "email", "ask": "Email", "type": "email", "need": true},
+  {"id": "phone", "ask": "Phone", "type": "tel", "need": true},
+  {"id": "street", "ask": "Street address", "help": "Some forms require it. It never goes on your resume."},
+  {"id": "city", "ask": "City", "need": true},
+  {"id": "state", "ask": "State or region", "need": true, "help": "Written out, such as Ohio."},
+  {"id": "zip", "ask": "ZIP or postal code"},
+  {"id": "country", "ask": "Country", "need": true, "default": "United States"},
+  {"id": "linkedin", "ask": "LinkedIn profile link", "type": "url"},
+  {"id": "github", "ask": "GitHub link", "type": "url"},
+  {"id": "website", "ask": "Website or portfolio link", "type": "url"}
+ ]},
+ {"title": "Education", "sheet": "white", "note": "Your current or latest school.", "questions": [
+  {"id": "school", "ask": "School, full name", "need": true},
+  {"id": "degree", "ask": "Degree", "need": true, "help": "Such as Bachelor of Science."},
+  {"id": "major", "ask": "Major", "need": true},
+  {"id": "level", "to": "settings", "ask": "Level of that degree", "type": "choice", "need": true, "options": [["associate", "Associate"],["bachelor", "Bachelor's"],["master", "Master's"],["phd", "PhD"]]},
+  {"id": "school_start", "ask": "Started", "type": "month"},
+  {"id": "grad", "ask": "Expected graduation", "type": "month", "need": true},
+  {"id": "gpa", "ask": "GPA", "help": "Leave it empty if you prefer to answer case by case."},
+  {"id": "gpa_scale", "ask": "GPA scale", "default": "4.0"},
+  {"id": "standing", "ask": "Class standing", "type": "choice", "options": ["Freshman", "Sophomore", "Junior", "Senior", "Graduate student"]},
+  {"id": "enrolled", "ask": "Are you enrolled in a degree program now?", "type": "yesno"},
+  {"id": "returning", "ask": "Will you go back to school after the internship?", "type": "yesno"}
+ ]},
+ {"title": "Work eligibility", "sheet": "white", "note": "These are legal statements. Answer them truthfully. If you are on a student visa, ask your school's international office when unsure. Anything you leave empty is left for you on the form.", "questions": [
+  {"id": "status", "to": "settings", "ask": "Which one describes you in the US?", "type": "choice", "options": [["citizen", "US citizen or national"],["resident", "Green card holder, refugee or asylee"],["student", "Student visa (F-1 or J-1, using CPT or OPT)"],["sponsor", "Other, or I need an employer to sponsor me"],["", "Not looking in the US, or skip this filter"]], "help": "Used to skip jobs that would turn you away. It is not put on forms."},
+  {"id": "work_now", "ask": "Are you legally authorized to work in the country you apply in?", "type": "yesno", "help": "Asked on nearly every form."},
+  {"id": "sponsor", "ask": "Will you now or in the future need an employer to sponsor a work visa, such as an H-1B?", "type": "yesno"},
+  {"id": "sponsor_named", "ask": "The same question, when it names F-1, CPT or OPT as a kind of sponsorship", "type": "yesno"},
+  {"id": "work_without", "ask": "Are you authorized to work without sponsorship, now and in the future?", "type": "yesno"},
+  {"id": "work_any", "ask": "Are you authorized to work for any employer?", "type": "yesno"},
+  {"id": "us_person", "ask": "Are you a US person for export control: citizen, national, green card holder, refugee or asylee?", "type": "yesno"},
+  {"id": "sanctioned", "ask": "Are you a citizen or resident of Cuba, Iran, North Korea, Syria or another country a form lists as sanctioned?", "type": "yesno"},
+  {"id": "clearance", "ask": "Do you hold an active US security clearance?", "type": "yesno"},
+  {"id": "adult", "ask": "Are you at least 18?", "type": "yesno"}
+ ]},
+ {"title": "Availability", "sheet": "white", "questions": [
+  {"id": "start", "ask": "Earliest start date", "type": "date"},
+  {"id": "end", "ask": "Latest end date", "type": "date"},
+  {"id": "full_term", "ask": "Can you work the whole term, 12 weeks full time?", "type": "yesno"},
+  {"id": "hours", "ask": "Hours a week you can work", "type": "number"},
+  {"id": "relocate", "ask": "Will you move for an internship?", "type": "yesno"},
+  {"id": "relocate_cost", "ask": "Even at your own expense?", "type": "yesno"},
+  {"id": "onsite", "ask": "Will you work in the office, up to 5 days a week?", "type": "yesno"},
+  {"id": "transport", "ask": "Do you have reliable transportation?", "type": "yesno"},
+  {"id": "travel", "ask": "Will you travel for work?", "type": "yesno"},
+  {"id": "convert", "ask": "Would you take a full-time job there after you graduate?", "type": "yesno"}
+ ]},
+ {"title": "Background", "sheet": "white", "questions": [
+  {"id": "background_check", "ask": "Do you agree to a background check?", "type": "yesno"},
+  {"id": "drug_test", "ask": "Do you agree to a drug test?", "type": "yesno"},
+  {"id": "noncompete", "ask": "Do you have a non-compete or another agreement that limits where you can work?", "type": "yesno"},
+  {"id": "relatives", "ask": "Companies where a relative works", "type": "list", "help": "Separate them with commas. Write \"none\" if there are none; empty leaves the question for you."}
+ ]},
+ {"title": "Voluntary questions", "sheet": "white", "note": "US employers ask these for statistics. They must not affect the decision, and you can decline every one.", "questions": [
+  {"id": "pronouns", "ask": "Pronouns", "type": "choice", "options": ["He/him", "She/her", "They/them"], "default": ""},
+  {"id": "gender", "ask": "Gender", "type": "choice", "options": ["Male", "Female", "Non-binary", "Decline to answer"], "default": "Decline to answer"},
+  {"id": "race", "ask": "Race", "type": "choice", "options": ["American Indian or Alaska Native", "Asian", "Black or African American", "Native Hawaiian or Other Pacific Islander", "White", "Two or more races", "Decline to answer"], "default": "Decline to answer"},
+  {"id": "hispanic", "ask": "Are you Hispanic or Latino?", "type": "choice", "options": ["Yes", "No", "Decline to answer"], "default": "Decline to answer"},
+  {"id": "veteran", "ask": "Are you a US military veteran?", "type": "choice", "options": ["No", "Yes, a protected veteran", "Yes, not a protected veteran", "Decline to answer"], "default": "Decline to answer"},
+  {"id": "disability", "ask": "Do you have a disability?", "type": "choice", "options": ["Yes", "No", "Decline to answer"], "default": "Decline to answer"},
+  {"id": "orientation", "ask": "Sexual orientation", "type": "choice", "options": ["Heterosexual", "Gay or lesbian", "Bisexual", "Another orientation", "Decline to answer"], "default": "Decline to answer"},
+  {"id": "transgender", "ask": "Do you identify as transgender?", "type": "choice", "options": ["Yes", "No", "Decline to answer"], "default": "Decline to answer"}
+ ]},
+ {"title": "Form habits", "sheet": "white", "questions": [
+  {"id": "sms", "ask": "May employers text you about your application?", "type": "yesno", "default": "No"},
+  {"id": "marketing", "ask": "Join talent communities and mailing lists?", "type": "yesno", "default": "No"},
+  {"id": "salary", "ask": "Pay you ask for, when a form demands it", "help": "Such as \"Open\" or an hourly rate. Empty leaves it for you."},
+  {"id": "interview_language", "ask": "Programming language for interviews"},
+  {"id": "terms_boxes", "to": "settings", "ask": "Tick required terms, privacy and accuracy boxes for you?", "type": "yesno", "default": "No", "help": "With No, those boxes wait for you."},
+  {"id": "signature", "to": "settings", "ask": "Type your name where a form asks for a signature?", "type": "yesno", "default": "No", "help": "With No, signatures wait for you."}
+ ]},
+ {"title": "Your stories", "sheet": "yellow", "note": "Two or three plain sentences each, with real numbers. They are the source for longer answers and for your resume. Skip any you like.", "questions": [
+  {"id": "story_built", "ask": "What have you built that you are proud of? Who uses it?", "type": "textarea"},
+  {"id": "story_hard", "ask": "What is the hardest problem you solved? What was the cause, and what changed after your fix?", "type": "textarea"},
+  {"id": "story_led", "ask": "When did you lead, teach or mentor? How many people?", "type": "textarea"},
+  {"id": "story_team", "ask": "When did a team effort go wrong, and what did you do?", "type": "textarea"},
+  {"id": "story_started", "ask": "What did you start without being asked?", "type": "textarea"},
+  {"id": "story_spoke", "ask": "What have you presented or written for others? To whom?", "type": "textarea"},
+  {"id": "story_why", "ask": "Why this field?", "type": "textarea"},
+  {"id": "story_ai", "ask": "Which AI coding tools do you use, and for what?", "type": "textarea"},
+  {"id": "story_extra", "ask": "What should an employer know that is not on your resume?", "type": "textarea"}
+ ]},
+ {"title": "What to look for", "sheet": "pink", "questions": [
+  {"id": "roles", "to": "settings", "ask": "Roles", "type": "multi", "options": "roles", "need": true, "help": "The first one you tick matters most."},
+  {"id": "terms", "to": "settings", "ask": "Seasons", "type": "multi", "options": "terms", "need": true},
+  {"id": "where", "to": "settings", "ask": "Country to look in", "default": "United States"},
+  {"id": "places", "to": "settings", "ask": "Preferred places", "type": "list", "help": "Such as Boston, New York, Remote. They rank higher; other places still show."},
+  {"id": "dream", "to": "settings", "ask": "Companies you want most", "type": "list", "help": "They rank higher and may be posted a little longer ago."},
+  {"id": "skip", "to": "settings", "ask": "Companies to never apply to", "type": "list"},
+  {"id": "schools", "to": "settings", "ask": "Schools whose alumni you would write to", "type": "list"},
+  {"id": "per_day", "to": "settings", "ask": "Applications to prepare a day", "type": "number", "default": 10},
+  {"id": "max_age_hours", "to": "settings", "ask": "Oldest posting, in hours", "type": "number", "default": 72, "help": "Early applicants get read first."}
+ ]},
+ {"title": "Messages to people", "sheet": "pink", "note": "A short, true message to someone at the company, after you applied. Nothing is sent before you read it and say yes.", "questions": [
+  {"id": "emails", "to": "settings", "ask": "Draft emails to people at companies you applied to?", "type": "yesno", "default": "Yes", "help": "Every email waits for your yes."},
+  {"id": "who", "to": "settings", "ask": "Who to write to", "type": "multi", "options": [["alumni", "People from your schools"],["engineers", "Engineers on the team"],["recruiters", "Recruiters"],["managers", "Hiring managers"]]},
+  {"id": "tone", "to": "settings", "ask": "Tone", "type": "choice", "options": [["direct", "Short and direct"],["warm", "Friendly"],["formal", "Formal"]], "default": "direct"},
+  {"id": "email_words", "to": "settings", "ask": "Longest email, in words", "type": "number", "default": 80, "help": "Short ones get read. 50 to 80 works well."},
+  {"id": "sample", "to": "settings", "ask": "A message you wrote that sounds like you", "type": "textarea", "help": "Drafts copy its voice, never its content."},
+  {"id": "followups", "to": "settings", "ask": "Follow-ups when nobody answers", "type": "number", "default": 1, "help": "0, 1 or 2."},
+  {"id": "followup_days", "to": "settings", "ask": "Days to wait before each follow-up", "type": "number", "default": 7},
+  {"id": "emails_per_day", "to": "settings", "ask": "Most emails a day", "type": "number", "default": 10},
+  {"id": "linkedin_send", "to": "settings", "ask": "Send LinkedIn invites and messages you approve?", "type": "yesno", "default": "No", "help": "LinkedIn has no official way to do this. It uses the calls LinkedIn's own site makes, which LinkedIn's terms forbid. Your account could be restricted."},
+  {"id": "linkedin_chars", "to": "settings", "ask": "Longest LinkedIn message, in characters", "type": "number", "default": 300},
+  {"id": "linkedin_per_day", "to": "settings", "ask": "Most LinkedIn invites and messages a day", "type": "number", "default": 10}
+ ]},
+ {"title": "How far it may go", "sheet": "pink", "note": "You can change these any time.", "questions": [
+  {"id": "submit", "to": "settings", "ask": "Who presses Submit?", "type": "choice", "default": "me", "need": true, "options": [["me", "I do. Forms are filled and wait in their tabs"],["ask", "It does, after I approve each application"],["auto", "It does, without asking me"]], "help": "\"Without asking\" sends answers you have not read, in your name. Start with one of the first two."},
+  {"id": "submit_per_day", "to": "settings", "ask": "Most applications it may submit a day", "type": "number", "default": 20}
+ ]}
+]

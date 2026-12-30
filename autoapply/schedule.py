@@ -21,7 +21,7 @@ MAIL_WRITES = ("send_message", "reply", "forward", "create_draft", "update_draft
 def allowed(mode):
     """(tools the unattended run may use, tools it may never use). It sends nothing, except applications in auto mode."""
     yes = [f"Bash({RUN} {c}:*)" for c in COMMANDS] + ["Read(./**)", "Edit(private/tmp/**)", "Edit(private/logs/**)", "WebSearch"] + [f"mcp__claude_ai_Gmail__{t}" for t in MAIL] + [f"mcp__firecrawl__{t}" for t in PEOPLE]
-    no = [f"Bash({RUN} {c}:*)" for c in ("add", "approve", "message", "linkedin", "key", "schedule", "setup", "daily")] + ["Read(private/browser/**)", "WebFetch"] + [f"mcp__claude_ai_Gmail__{t}" for t in MAIL_WRITES]
+    no = [f"Bash({RUN} {c}:*)" for c in ("add", "approve", "message", "linkedin", "key", "schedule", "setup", "daily", "export")] + ["Read(private/browser/**)", "WebFetch"] + [f"mcp__claude_ai_Gmail__{t}" for t in MAIL_WRITES]
     (yes if mode == "auto" else no).append(f"Bash({RUN} submit:*)")
     return yes, no
 

@@ -293,6 +293,16 @@ def test_page_and_export_never_run_what_a_posting_says(conn, tmp_path):
     assert "'=HYPERLINK(1)" in (tmp_path / "a.csv").read_text()
 
 
+def test_export_writes_over_nothing_but_its_own_file(conn, tmp_path, capsys):
+    mine = tmp_path / "grades.csv"
+    mine.write_text("course,grade\n")
+    for f in (mine, tmp_path / "profile.md", tmp_path / "new.txt"):
+        assert "a new .csv file" in run(capsys, "export", str(f))
+    assert mine.read_text() == "course,grade\n" and not (tmp_path / "new.txt").exists()
+    for _ in range(2):
+        cli.main(["export", str(tmp_path / "a.csv")])
+
+
 def test_the_today_page_is_written_without_a_window_too(conn, capsys, monkeypatch):
     def no_window():
         raise RuntimeError("no display")
@@ -325,7 +335,7 @@ def test_one_bad_item_does_not_lose_the_rest(conn, home, capsys):
 
 def test_the_daily_run_cannot_do_what_needs_the_user(conn, capsys, monkeypatch):
     monkeypatch.setenv("AUTOAPPLY_UNATTENDED", "1")
-    for args in (["add", "https://x.test"], ["approve", "g:1", "x"], ["message", "approve", "1"], ["linkedin", "send", "1"], ["key", "list"], ["schedule", "off"], ["settings", "per_day=50"], ["submit", "g:1"], ["setup"]):
+    for args in (["add", "https://x.test"], ["approve", "g:1", "x"], ["message", "approve", "1"], ["linkedin", "send", "1"], ["key", "list"], ["schedule", "off"], ["settings", "per_day=50"], ["submit", "g:1"], ["setup"], ["export", "x.csv"]):
         assert "needs the user" in run(capsys, *args)
     cli.main(["settings"])
     assert json.loads(capsys.readouterr().out)["submit"] == "me"

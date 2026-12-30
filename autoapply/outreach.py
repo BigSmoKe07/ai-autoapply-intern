@@ -9,7 +9,7 @@ PER_COMPANY, COMPANY_DAYS = 2, 30  # more than two people in a month reads as a 
 WAIT_DAYS = 7  # a draft nobody approved is dropped after this
 FOLLOWUP_WORDS = 50
 CHANNELS = ("email", "linkedin_invite", "linkedin_msg")
-_PROFILE = re.compile(r"https://(?:www\.)?linkedin\.com/in/[\w%-]+/?")
+PROFILE = re.compile(r"https://(?:www\.)?linkedin\.com/in/[\w%-]+/?")
 _EMAIL = re.compile(r"[^@\s,;<>]+@[^@\s,;<>]+\.[a-zA-Z]{2,}")
 
 
@@ -29,7 +29,7 @@ def add_contact(conn, company, name, role, why, email=None, email_source=None, l
         raise ValueError(f"not an email address: {email!r}")
     if email and email_source not in ("published", "verified"):
         raise ValueError("an email needs email_source 'published' (seen on a public page) or 'verified' (by the lookup); never a guess")
-    if linkedin_url and not _PROFILE.fullmatch(linkedin_url):
+    if linkedin_url and not PROFILE.fullmatch(linkedin_url):
         raise ValueError("linkedin_url must be https://www.linkedin.com/in/<name>")
     if not email and not linkedin_url:
         raise ValueError("an email or a linkedin_url is required")
@@ -40,12 +40,17 @@ def add_contact(conn, company, name, role, why, email=None, email_source=None, l
                      " linkedin_url=COALESCE(?, linkedin_url) WHERE id=?", (role, why, email, email_source, linkedin_url, row["id"]))
         if email and email != row["email"] or linkedin_url and linkedin_url != row["linkedin_url"]:  # the yes was for the old address
             conn.execute("UPDATE messages SET status='queued' WHERE contact_id=? AND status='approved'", (row["id"],))
-        conn.commit()
-        return row["id"]
+        return _friend(conn, row["id"])
     cur = conn.execute("INSERT INTO contacts (company, name, role, why, email, email_source, linkedin_url) VALUES (?,?,?,?,?,?,?)",
                        (company, name, role, why, email, email_source, linkedin_url))
+    return _friend(conn, cur.lastrowid)
+
+
+def _friend(conn, contact_id):
+    """Someone the user is connected with already needs no invite."""
+    conn.execute("UPDATE contacts SET invite_status='accepted' WHERE id=? AND rtrim(lower(linkedin_url), '/') IN (SELECT lower(linkedin_url) FROM connections)", (contact_id,))
     conn.commit()
-    return cur.lastrowid
+    return contact_id
 
 
 def _sent(conn, contact_id, kind):
@@ -58,14 +63,16 @@ def queue(conn, contact_id, posting_id, channel, today, body="", subject=None, k
     c = conn.execute("SELECT * FROM contacts WHERE id=?", (contact_id,)).fetchone()
     if c is None:
         raise ValueError(f"unknown contact id: {contact_id}")
-    if channel not in CHANNELS or kind not in ("initial", "followup"):
+    if channel not in CHANNELS or kind not in ("initial", "followup", "referral"):
         raise ValueError(f"unknown channel or kind: {channel}, {kind}")
+    if kind == "referral" and channel != "linkedin_msg":
+        raise ValueError("a referral ask goes to a LinkedIn connection: channel linkedin_msg")
     if not conn.execute("SELECT 1 FROM postings WHERE id=?", (posting_id,)).fetchone():
         raise ValueError(f"unknown posting id: {posting_id}")
     if c["replied"]:
         raise ValueError("this person already replied; the user answers now")
     body, st = body.strip(), settings.load()
-    if not st["emails" if channel == "email" else "linkedin_send"]:
+    if kind != "referral" and not st["emails" if channel == "email" else "linkedin_send"]:  # with LinkedIn off the user sends the ask themself
         raise ValueError(f"{'emails' if channel == 'email' else 'LinkedIn messages'} are turned off in the settings")
     if re.search(r"\[[^\]]+\]|\{[^}]+\}|<[^>]+>", f"{subject or ''} {body}"):
         raise ValueError("a placeholder is still in the text")
@@ -98,7 +105,7 @@ def queue(conn, contact_id, posting_id, channel, today, body="", subject=None, k
             raise ValueError(f"already followed up {done} times, which is the limit in the settings")
         if max(last, last_f or "") > _ago(today, st["followup_days"]):
             raise ValueError(f"last email was {max(last, last_f or '')}; wait {st['followup_days']} days")
-    elif conn.execute("SELECT 1 FROM messages WHERE contact_id=? AND channel=? AND kind='initial' AND status!='dropped'",
+    elif conn.execute("SELECT 1 FROM messages WHERE contact_id=? AND channel=? AND kind!='followup' AND status!='dropped'",
                       (contact_id, channel)).fetchone():
         raise ValueError(f"this person already has a {channel}")
     if conn.execute("SELECT 1 FROM messages WHERE contact_id=? AND kind='followup' AND status IN ('queued','approved','sending')",
@@ -116,6 +123,7 @@ def queue(conn, contact_id, posting_id, channel, today, body="", subject=None, k
     return cur.lastrowid
 
 
+_ASK = "m.kind='referral' AND p.status NOT IN ('closed', 'dropped', 'expired')"
 _ROWS = """SELECT m.id, m.channel, m.kind, m.subject, m.body, m.status, m.created, c.id AS contact_id, c.name, c.role, c.company,
                   c.why, c.email, c.linkedin_url, p.id AS posting_id, p.title, p.status AS posting_status, p.fit
            FROM messages m JOIN contacts c ON c.id=m.contact_id LEFT JOIN postings p ON p.id=m.posting_id """
@@ -136,16 +144,28 @@ def waiting(conn):
 
 
 def ready(conn, today):
-    """What the user can approve now: messages for jobs already applied to, best fit first, within today's caps."""
+    """What the user can approve now: messages for jobs already applied to, and referral asks, which come before; best fit first, within today's caps."""
     check_day(today)
     conn.execute("UPDATE messages SET status='dropped' WHERE status='queued' AND created < ?", (_ago(today, WAIT_DAYS),))
     conn.commit()
     left, out = _left(conn, today), []
-    for r in conn.execute(_ROWS + "WHERE m.status='queued' AND c.replied=0 AND p.status='applied' ORDER BY p.fit DESC, m.id"):
+    for r in conn.execute(_ROWS + f"WHERE m.status='queued' AND c.replied=0 AND (p.status='applied' OR {_ASK}) ORDER BY p.fit DESC, m.id"):
         if left[_group(r["channel"])] > 0:
             left[_group(r["channel"])] -= 1
             out.append(dict(r))
     return out
+
+
+def by_hand(conn):
+    """Referral asks for the user to send, because the tool may not use LinkedIn."""
+    return [] if settings.load()["linkedin_send"] else [dict(r) for r in conn.execute(_ROWS + f"WHERE m.status='queued' AND c.replied=0 AND {_ASK} ORDER BY p.fit DESC, m.id")]
+
+
+def sent_by_hand(conn, message_id, today):
+    """The user sent this referral ask. False when it is another kind of message, which has to be claimed first."""
+    ok = not settings.load()["linkedin_send"] and conn.execute("UPDATE messages SET status='sent', sent_at=? WHERE id=? AND kind='referral' AND status='queued'", (check_day(today), message_id)).rowcount > 0
+    conn.commit()
+    return ok
 
 
 def restart(conn):

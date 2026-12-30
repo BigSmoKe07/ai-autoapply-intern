@@ -13,6 +13,7 @@ from pathlib import Path
 
 from autoapply import (
     apply,
+    connections,
     db,
     deadlines,
     doctor,
@@ -28,6 +29,7 @@ from autoapply import (
     score,
     settings,
     setup_page,
+    sponsors,
     tailor,
     watch,
     web,
@@ -35,7 +37,7 @@ from autoapply import (
 )
 
 MARKS = ("tailored", "needs_you", "check_first", "applied", "closed", "dropped", "expired", *page.OUTCOMES)
-NEEDS_USER = ("setup", "add", "approve", "message", "linkedin", "key", "schedule", "daily", "export")  # never in the unattended run
+NEEDS_USER = ("setup", "add", "connections", "approve", "message", "linkedin", "key", "schedule", "daily", "export")  # never in the unattended run
 BY_HAND = {"submit", "linkedin_send", "terms_boxes", "signature", "accounts"}  # what the tool may do in the user's name: changed only on the setup page
 GENERAL = "general"  # in place of a job's id: the resume for no job in particular
 MAX_TEXT = 5000
@@ -103,10 +105,12 @@ def _add(a):
 
 def _shortlist(a):
     conn, st = db.connect(), settings.load()
-    out = []
+    out, visa = [], st["status"] in sponsors.FOR
+    h1b = sponsors.table() if visa else None
     for r in jobs.refresh(conn, jobs.shortlist(conn, st, 2 * a.limit), st):
         d = db.row(conn, r["id"])
-        out.append({k: d[k] for k in ("id", "company", "title", "location", "url", "role", "visa", "season", "posted", "warnings")} | {"description": (d["description"] or "").strip()[:MAX_TEXT]})
+        out.append({k: d[k] for k in ("id", "company", "title", "location", "url", "role", "visa", "season", "posted", "warnings")} | {"description": (d["description"] or "").strip()[:MAX_TEXT]}
+                   | ({"you_know": who} if (who := connections.known(conn, d["company"])) else {}) | (sponsors.about(d["company"], d["description"] or "", h1b) if visa else {}))
     out = sorted(out, key=lambda r: not r["description"])[:a.limit]  # what can be read now comes first
     file = paths.private("tmp", "shortlist.json")
     paths.save_json(file, out)
@@ -130,7 +134,24 @@ def _pick(a):
 
 
 def _show(a):
-    return {**dict(db.row(db.connect(), a.id)), "files": tailor.files(a.id)}
+    conn = db.connect()
+    r = db.row(conn, a.id)
+    return {**dict(r), "files": tailor.files(a.id), "you_know": connections.known(conn, r["company"])}
+
+
+def _sponsor(a):
+    if a.csv:
+        t = sponsors.from_files(a.csv)
+        return {"years": t["years"], "employers": len(t["names"])}
+    if not a.name:
+        raise ValueError("which one? the job's id, or a company")
+    r = db.connect().execute("SELECT company, description FROM postings WHERE id=?", (a.name,)).fetchone()
+    company = r["company"] if r else a.name
+    return {"company": company, **sponsors.about(company, r["description"] or "" if r else "", sponsors.table())}
+
+
+def _connections(a):
+    return connections.load(db.connect(), a.file)
 
 
 def _resume(a):
@@ -276,7 +297,8 @@ def _message(a):
     if a.action == "ready":
         outreach.restart(conn)
         ready = outreach.ready(conn, today)
-        return {"ready": ready, "later": [{k: r[k] for k in ("id", "name", "company", "title", "status", "posting_status")} for r in outreach.waiting(conn) if r not in ready]}
+        mine = outreach.by_hand(conn)
+        return {"ready": ready, "by_hand": mine, "later": [{k: r[k] for k in ("id", "name", "company", "title", "status", "posting_status")} for r in outreach.waiting(conn) if r not in ready + mine]}
     if not a.ids:
         raise ValueError("which message? give its id")
     if a.action == "approve":
@@ -285,7 +307,7 @@ def _message(a):
         outreach.drop(conn, a.ids)
     elif a.action == "claim":
         return outreach.claim(conn, a.ids[0], today)
-    else:
+    elif not (a.action == "sent" and outreach.sent_by_hand(conn, a.ids[0], today)):
         outreach.finish(conn, a.ids[0], a.action == "sent", today)
     return {a.action: a.ids}
 
@@ -385,6 +407,9 @@ def parser():
     cmd("fit", _fit, "save how well each job fits", file)
     cmd("pick", _pick, "pick today's jobs, best fit first, or the ones you name", arg("id", nargs="*"), arg("--n", type=int), arg("--min-fit", type=int, default=60))
     cmd("show", _show, "everything known about a job", id_)
+    cmd("sponsor", _sponsor, "an employer's H-1B record, and whether the posting names E-Verify", arg("name", nargs="?", help="the job's id, or a company"),
+        arg("--csv", nargs="+", help="read the H-1B files you saved from USCIS"))
+    cmd("connections", _connections, "read the people you know from LinkedIn's export", arg("file", help="Connections.csv, or the zip from LinkedIn"))
     cmd("resume", _resume, "build the resume for a job, or with the id \"general\" one for no job in particular", id_, file)
     cmd("cover", _cover, "build the cover letter for a job", id_, file)
     cmd("form", _form, "work on a job's form in the browser window", arg("action", choices=("open", "fields", "fill", "next", "done", "verify")), id_, file, arg("--url", help="for verify: the link from the email"), arg("--code", help="for verify: the code from the email"))

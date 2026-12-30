@@ -14,7 +14,7 @@ EVERY = (3, 12)  # hours between two rounds of the watch
 DAY = (8, 22)  # no notification at night
 ALONE = "AUTOAPPLY_UNATTENDED"  # set for everything the daily run starts; the command line then refuses what needs the user
 RUN = "uv run autoapply"
-COMMANDS = ("doctor", "sync", "settings", "profile", "score", "shortlist", "read", "fit", "pick", "show", "resume", "cover", "form", "review", "mark", "ask", "people", "contact", "draft", "deadline", "track", "today")
+COMMANDS = ("doctor", "sync", "settings", "profile", "score", "shortlist", "read", "sponsor", "fit", "pick", "show", "resume", "cover", "form", "review", "mark", "ask", "people", "contact", "draft", "deadline", "track", "today")
 MAIL = ("search_threads", "get_thread", "get_message")
 PEOPLE = ("firecrawl_search", "people_company_search", "people_company_enrich")  # when the user has connected Firecrawl to Claude Code
 MAIL_WRITES = ("send_message", "reply", "forward", "create_draft", "update_draft")
@@ -23,7 +23,7 @@ MAIL_WRITES = ("send_message", "reply", "forward", "create_draft", "update_draft
 def allowed(mode):
     """(tools the unattended run may use, tools it may never use). It sends nothing, except applications in auto mode."""
     yes = [f"Bash({RUN} {c}:*)" for c in (*COMMANDS, "--help")] + ["Read(./**)", "Edit(private/tmp/**)", "Edit(private/logs/**)", "WebSearch"] + [f"mcp__claude_ai_Gmail__{t}" for t in MAIL] + [f"mcp__{s}__{t}" for s in ("firecrawl", "plugin_firecrawl_firecrawl") for t in PEOPLE]  # added by hand, or as the plugin
-    no = [f"Bash({RUN} {c}:*)" for c in ("add", "approve", "message", "linkedin", "key", "schedule", "setup", "daily", "export")] + ["Read(private/browser/**)", "WebFetch"] + [f"mcp__claude_ai_Gmail__{t}" for t in MAIL_WRITES]
+    no = [f"Bash({RUN} {c}:*)" for c in ("add", "connections", "approve", "message", "linkedin", "key", "schedule", "setup", "daily", "export")] + ["Read(private/browser/**)", "WebFetch"] + [f"mcp__claude_ai_Gmail__{t}" for t in MAIL_WRITES]
     (yes if mode == "auto" else no).append(f"Bash({RUN} submit:*)")
     return yes, no
 

@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS messages (
     status TEXT DEFAULT 'queued', created TEXT, sent_at TEXT
 );
 CREATE TABLE IF NOT EXISTS questions (text TEXT PRIMARY KEY, later INTEGER DEFAULT 0, asked TEXT);
+CREATE TABLE IF NOT EXISTS connections (linkedin_url TEXT PRIMARY KEY, name TEXT, company TEXT, key TEXT, position TEXT, since TEXT);  -- key: see filters.company
 CREATE TABLE IF NOT EXISTS alerts (id TEXT PRIMARY KEY, why TEXT, at TEXT);  -- jobs the watch has looked at; why is empty when there was nothing to tell
 CREATE TABLE IF NOT EXISTS deadlines (
     id INTEGER PRIMARY KEY, posting_id TEXT, company TEXT, kind TEXT, due TEXT, what TEXT, said TEXT, sender TEXT,

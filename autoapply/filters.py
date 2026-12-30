@@ -1,6 +1,7 @@
 """Which postings can be this user's at all: season, work status, degree level, country. Also cleans posting text, which is written by strangers."""
 import html
 import re
+import unicodedata
 
 _COOP = r"co-?op(?:erative)?s?"
 _INTERN = re.compile(rf"\b(?:interns?|internships?|{_COOP})\b", re.I)
@@ -192,6 +193,21 @@ def sanitize(text):
 def other_term(a, b):
     """Both titles name a season or a year and they differ: the summer and the fall internship are two jobs."""
     return any(x and y and not x & y for x, y in zip(term(a), term(b), strict=True))
+
+
+_LEGAL_FORM = set("incorporated inc llc llp lp ltd limited corporation corp company co plc gmbh ag sa nv bv pbc and".split())
+
+
+def company(name):
+    """A company's name without its legal form: "The Acme Company, Inc." and "ACME" are one, "Acme Labs" is another."""
+    plain = "".join(c for c in unicodedata.normalize("NFKD", name.casefold()) if not unicodedata.combining(c)).replace("&", " and ")
+    plain = re.sub(r"['’]|(?<=\b\w)\.(?=\w\b|\s|,|$)", "", plain)  # McDonald's, L.L.C.
+    words = re.sub(r"[\W_]+", " ", plain).split()
+    if len(words) > 1 and words[0] == "the":
+        words = words[1:]
+    while len(words) > 1 and words[-1] in _LEGAL_FORM:
+        words.pop()
+    return " ".join(words)
 
 
 def dedup_key(company, title, location):

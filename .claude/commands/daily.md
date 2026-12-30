@@ -23,7 +23,7 @@ A scheduled run has searched already. Else run `aa search`; with `--boards`, in 
 ## 3. Choose
 
 1. `aa shortlist` drops closed jobs and writes `private/tmp/shortlist.json`. Read all of it. The jobs under `no_description` come last: `aa read '<id>'` them only while the others do not give enough good ones, and drop a job whose page shows no posting.
-2. Give each a fit from 0 to 100: how many of the must-haves the user truly meets, then how close the daily work is to what they have built. 80 and up is strong. Under 60 is not worth a resume. A tool they could learn in a week or two lowers the fit; it is no reason to drop.
+2. Give each a fit from 0 to 100: how many of the must-haves the user truly meets, then how close the daily work is to what they have built. 80 and up is strong. Under 60 is not worth a resume. A tool they could learn in a week or two lowers the fit; it is no reason to drop. `you_know` lists the user's own connections there: between two equal jobs take that one. For a student on a visa each job also shows `h1b`, the employer's approvals, and `e_verify`: name them in `reason` when they matter, never drop for them. An internship on CPT needs neither; the STEM extension of OPT needs an employer in E-Verify.
 3. `"drop": true` for: a season, level, country or role they did not ask for; a fixed requirement they fail, such as a degree level or a licence; a work permission rule that shuts them out by their `status`; a posting that smells of fraud (asks for money or bank details, writes from a free mail address, moves to a chat app).
 4. Save `[{"id", "fit", "reason", "drop"}]` as `private/tmp/fit.json`, `reason` in one line with the facts that match. `aa fit --file private/tmp/fit.json`, then `aa pick`. Fewer than the daily number is fine. Never pad.
 
@@ -41,9 +41,11 @@ A letter whenever the posting asks for one or the form has a place for it: `rule
 
 For each filled job: `aa review '<id>'`. Every answer must be backed by the user's files; if one is not, `aa mark '<id>' needs_you --note "<which>"`. Else `aa submit '<id>'`. When it says `check_first`, leave it alone.
 
-## 7. Messages, for the best 10 jobs filled or applied to in the last 3 days
+## 7. Messages, by `rules/outreach.md`
 
-Only when `emails` or `linkedin_send` is on. By `rules/outreach.md`:
+**Referral asks**, with every setting: for each job of this run with `you_know` (`aa show` has it too) take the one person closest to the work. `aa contact add` with their `linkedin_url`, `why` "connected since <since>", then `aa draft add` with `"channel": "linkedin_msg", "kind": "referral"`. They wait for /send and count most before the user applies.
+
+**To people the user does not know**, for the best 10 jobs filled or applied to in the last 3 days, only when `emails` or `linkedin_send` is on:
 
 1. In the order of the `who` setting, find people with `aa people '<id>' '"<school>" software engineer'`, then the work without the school, then `recruiter`. Take only those whose text shows them there now. An email address may be on the company's own page: look with a web search.
 2. `aa contact add --file private/tmp/people.json`: `[{"company", "name", "role", "why", "email", "email_source": "published" or "verified", "linkedin_url"}]`.

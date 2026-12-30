@@ -4,7 +4,7 @@ import io
 from datetime import date, datetime, timedelta
 from html import escape
 
-from autoapply import apply, deadlines, outreach, paths
+from autoapply import apply, connections, deadlines, outreach, paths
 
 OUTCOMES = ("interview", "offer", "rejected")
 NAMES = {"": "Waiting", "interview": "Interview", "offer": "Offer", "rejected": "Rejected"}
@@ -21,7 +21,7 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px 16px
 
 
 def _job(r, note):
-    link = f' <a href="{escape(r["url"], quote=True)}" target="_blank" rel="noreferrer">Posting</a>' if r["url"].startswith("https://") else ""
+    link = f' <a href="{escape(r["url"], quote=True)}" target="_blank" rel="noreferrer">Posting</a>' if (r["url"] or "").startswith("https://") else ""
     warn = f"<p><small>The posting tries to talk to an AI: {escape(r['warnings'])}</small></p>" if r["warnings"] else ""
     fit = f", fit {r['fit']}" if r["fit"] is not None else ""
     return f"<div class=row><b>{escape(r['company'])}</b>, {escape(r['title'])}<br><small>{escape((r['location'] or '')[:80])}{fit}</small>{link}<p>{escape(note or '')}</p>{warn}</div>"
@@ -30,7 +30,9 @@ def _job(r, note):
 def _message(m):
     text = f"<pre>{escape((m['subject'] + chr(10) * 2 if m['subject'] else '') + m['body'])}</pre>" if m["body"] else ""
     stuck = "<p><b>Started but not confirmed. Check whether it went out.</b></p>" if m["status"] == "sending" else ""
-    return (f"<div class=row><b>{escape(HOW[m['channel']])} {escape(m['name'])}</b>, {escape(m['role'] or '')} at {escape(m['company'])}"
+    if m["kind"] == "referral":  # the user may send it themself, so it needs the way there
+        text += f'<p><a href="{escape(m["linkedin_url"], quote=True)}" target="_blank" rel="noreferrer">Their profile</a></p>'
+    return (f"<div class=row><b>{'Ask before you apply:' if m['kind'] == 'referral' else escape(HOW[m['channel']])} {escape(m['name'])}</b>, {escape(m['role'] or '')} at {escape(m['company'])}"
             f"<br><small>{escape(m['why'] or '')}. For {escape(m['title'] or '')}</small>{stuck}{text}</div>")
 
 
@@ -53,9 +55,12 @@ def render(conn, mode="me", today=None):
     now = datetime.combine(today, datetime.min.time())
     fresh = conn.execute("SELECT p.company, p.title, p.location, p.url, p.fit, p.warnings, a.why FROM alerts a JOIN postings p ON p.id=a.id WHERE a.why IS NOT NULL AND p.status='new' AND a.at>=? ORDER BY a.at DESC",
                          ((today - timedelta(days=1)).isoformat(),)).fetchall()
+    def know(r):
+        who = [p["name"] for p in connections.known(conn, r["company"])]
+        return f" You know {', '.join(who[:3])}{f' and {len(who) - 3} more' if len(who) > 3 else ''} there: a referral counts most before you apply." if who else ""
     parts = [("yellow", "Deadlines", "Open the mail itself to begin. Tell Claude which are done.", [_deadline(d, now) for d in deadlines.waiting(conn, now)]),
-             ("white", "Ready to submit", ready, [_job(r, r["note"] or r["fit_reason"]) for r in jobs("filled")]),
-             ("yellow", "Needs you", "Something on the form is yours to answer.", [_job(r, r["note"]) for r in jobs("needs_you")]),
+             ("white", "Ready to submit", ready, [_job(r, (r["note"] or r["fit_reason"] or "") + know(r)) for r in jobs("filled")]),
+             ("yellow", "Needs you", "Something on the form is yours to answer.", [_job(r, (r["note"] or "") + know(r)) for r in jobs("needs_you")]),
              ("yellow", "Check by hand", "It is not certain these were sent.", [_job(r, r["note"]) for r in jobs("check_first")]),
              ("white", "New and close to your profile", "Found since yesterday. /apply with the link prepares one now.", [_job(r, r["why"]) for r in fresh]),
              ("white", "Too late", "", [_job(r, r["note"]) for r in conn.execute("SELECT company, title, location, url, fit, note, warnings FROM postings WHERE status='expired' AND filled_at>=? ORDER BY filled_at DESC",

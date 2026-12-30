@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 
-from autoapply import boards, filters, http, lists, paths, profile, skills, web
+from autoapply import boards, connections, filters, http, lists, paths, profile, skills, web
 from autoapply.db import Posting, row, stamp, today
 
 THREADS = 24
@@ -13,13 +13,9 @@ COLS = "id, source, company, title, location, url, season, visa, score, role, wa
 FAST = ("greenhouse", "lever", "ashby", "smartrecruiters")  # one request a board; Workday needs up to ten
 
 
-def _plain(name):
-    return " ".join(name.casefold().split())
-
-
 def _named(company, names):
     """Whole names only: "Meta" must not hit "Metalenz"."""
-    return _plain(company) in {_plain(n) for n in names}
+    return filters.company(company) in {filters.company(n) for n in names}
 
 
 @lru_cache
@@ -33,12 +29,12 @@ def role_of(title, roles):
     return next((r for r in roles if _role_patterns()[r].search(title)), None)
 
 
-def rank(p, st, mine=frozenset()):
-    """A cheap first order: role, place, dream company, shared skills. The fit score given after reading decides."""
+def rank(p, st, mine=frozenset(), friends=frozenset()):
+    """A cheap first order: role, place, dream company, someone the user knows there, shared skills. The fit score given after reading decides."""
     role = role_of(p.title, st["roles"])
     place = p.location.casefold()
     return (3 * (role == st["roles"][0]) + 2 * (role is not None) + (1 if any(x.casefold() in place for x in st["places"]) else 0)
-            + 3 * _named(p.company, st["dream"]) + min(0.1 * len(skills.find(f"{p.title} {p.description}") & mine), 2.0))
+            + 3 * _named(p.company, st["dream"]) + 2 * (filters.company(p.company) in friends) + min(0.1 * len(skills.find(f"{p.title} {p.description}") & mine), 2.0))
 
 
 def fresh(posted, company, st, now=None):
@@ -63,7 +59,7 @@ def _key(conn, p):
 
 def ingest(conn, posts, st, day=None):
     """Store the postings this user can use. Returns the ids that are new."""
-    out, mine = [], _mine()
+    out, mine, friends = [], _mine(), connections.keys(conn)
     for p in posts:
         try:
             season = filters.season(p.title, "", st["terms"])
@@ -76,7 +72,7 @@ def ingest(conn, posts, st, day=None):
             p.description = text
             key = _key(conn, p)
             cur = conn.execute(f"INSERT OR IGNORE INTO postings ({COLS.replace(', status', '')}, dedup_key, description) VALUES ({','.join('?' * 15)})",
-                               (p.id, p.source, p.company, p.title, p.location, p.url, filters.season(p.title, text, st["terms"]), v, rank(p, st, mine),
+                               (p.id, p.source, p.company, p.title, p.location, p.url, filters.season(p.title, text, st["terms"]), v, rank(p, st, mine, friends),
                                 role_of(p.title, st["roles"]), "\n".join(warnings), p.posted, day or today(), key, text))
             if cur.rowcount:
                 out.append(p.id)
@@ -135,7 +131,7 @@ def add(conn, st, items):
         if twin and number and boards.job_id(twin["url"]) not in (None, number):
             key = id  # two openings with one title in one city
         conn.execute(f"INSERT OR IGNORE INTO postings ({COLS.replace(', status', '')}, dedup_key, description) VALUES ({','.join('?' * 15)})",
-                     (id, p.source, p.company, p.title, p.location, url, filters.season(p.title, text, st["terms"]), v, rank(p, st, _mine()), role_of(p.title, st["roles"]) or st["roles"][0],
+                     (id, p.source, p.company, p.title, p.location, url, filters.season(p.title, text, st["terms"]), v, rank(p, st, _mine(), connections.keys(conn)), role_of(p.title, st["roles"]) or st["roles"][0],
                       "\n".join(warnings), p.posted, today(), key, text))
         row = conn.execute("SELECT id, company, title, location, url, visa, season, status, warnings FROM postings WHERE id=? OR dedup_key=? ORDER BY id=? DESC",
                            (id, key, id)).fetchone()

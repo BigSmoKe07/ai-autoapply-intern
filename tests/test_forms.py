@@ -196,6 +196,7 @@ def test_apply_button_of_a_form_is_never_pressed(browser, html):
     ("<div role=radiogroup aria-required=true aria-label='Need a visa?'><div role=radio aria-checked=false>No</div></div>", "Need a visa?"),
     ("<fieldset><legend>Terms</legend><label><input type=checkbox required checked>I agree to A</label><label><input type=checkbox required>I agree to B</label></fieldset>", "I agree to B"),
     ("<div><label for=c>Cover letter *</label><input type=file id=c><p>Upload (.pdf, .docx)</p></div>", "Cover Letter"),
+    ("<div><label for=c>Total 0 file selected Résumé *</label><input type=file id=c></div>", "Resume"),
     ("<div><label for=c>Cover letter *</label><input type=file id=c><p>Jordan_Resume.pdf</p></div>", "Cover Letter")])
 def test_missing_names_required_questions_the_filler_cannot_answer(browser, html, name):
     page = browser.new_page()

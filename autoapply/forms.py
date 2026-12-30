@@ -65,7 +65,7 @@ READ = r"""() => {
     for (let x = up(e), i = 0; x && i < 9; x = up(x), i++) {
       const tag = x.tagName + ' ' + (x.getAttribute('class') || '');
       if (/easy-apply|apply-with-resume|autofill/i.test(tag)) return null;
-      const m = (tag + ' ' + T(x).slice(0, 80)).match(/cover.?letter|resume|\bcv\b/i);
+      const m = (tag + ' ' + T(x).slice(0, 80)).match(/cover.?letter|r[eé]sum[eé]|\bcv\b/i);
       if (m) return /cover/i.test(m[0]) ? 'Cover Letter' : 'Resume';
     }
     return '';
@@ -106,7 +106,7 @@ READ = r"""() => {
     if (tag === 'DIV') {  // SuccessFactors: its file input exists only while the upload dialog is open
       const raw = T(e.querySelector('[id$=_ariaAttachLabel]')), name = e.querySelector('[id$=_attachDownloadLabel]');
       if (!raw || !shown(e)) continue;
-      e.dataset.aa = push((/cover/i.test(raw) ? 'Cover Letter' : /resume|\bcv\b/i.test(raw) ? 'Resume' : raw) + (/required/i.test(raw) ? ' *' : ''), 'file',
+      e.dataset.aa = push((/cover/i.test(raw) ? 'Cover Letter' : /r[eé]sum[eé]|\bcv\b/i.test(raw) ? 'Resume' : raw) + (/required/i.test(raw) ? ' *' : ''), 'file',
                           {value: name && name.getClientRects().length ? (T(name).match(/\S+\.(pdf|docx?)\b/i) || [''])[0] : ''}).n;
       continue;
     }
@@ -141,7 +141,7 @@ READ = r"""() => {
       if (e.matches('.fileUpload[id$=_file]')) continue;  // the dialog of .attachWrapper above
       const box = e.closest('[class*=field], [class*=upload], [role=group], li, fieldset') || e.parentElement;
       const raw = box && byId(box.getAttribute('aria-labelledby'), e) || own(e) || near(e) || T(box).slice(0, 60);
-      let name = /cover/i.test(raw + e.id + e.name) ? 'Cover Letter' : /resume|cv/i.test(raw + e.id + e.name) ? 'Resume' : '';
+      let name = /cover/i.test(raw + e.id + e.name) ? 'Cover Letter' : /r[eé]sum[eé]|cv/i.test(raw + e.id + e.name) ? 'Resume' : '';
       if (!name) name = /additional|other/i.test(raw) ? raw : near(e) && !/choose|drop|upload/i.test(near(e)) ? raw : upload(e);
       if (name === null) continue;
       const q = push((name || raw || 'File') + (star(raw) || must(e) ? ' *' : ''), 'file', {value: attached(e)}, e.required);

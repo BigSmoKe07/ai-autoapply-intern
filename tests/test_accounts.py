@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Page
 
-from autoapply import accounts, apply, keys, settings
+from autoapply import apply, keys, settings
 from tests.test_apply import OPEN, job
 
 URL = "https://career4.successfactors.com/career?company=Acme"
@@ -155,7 +155,8 @@ def test_no_email_is_given_without_a_yes_to_accounts(site):
     assert got["status"] == "needs_you" and got["note"].startswith("the site wants an account") and site.log() == ["apply"]
 
 
-def test_a_form_that_asks_only_for_an_email_is_no_sign_in(ctx):
-    page = ctx.new_page()
-    page.set_content("<h1>Job alerts</h1><label>Email<input></label><button>Continue</button>")
-    assert accounts.asks_email(page) is None
+def test_a_form_whose_first_page_asks_for_the_email_is_no_sign_in(site, conn, ctx):
+    ctx.unroute("**/*")
+    ctx.route("**/*", lambda r: r.fulfill(content_type="text/html", body="<header><a href=/in>Sign in</a></header><h1>Apply</h1><label>Email Address<input></label><button>Next</button>"))
+    settings.save({"accounts": "No"})
+    assert site(url="https://acme.oraclecloud.com/job/1?a=1")["filled"] == {"Email Address": ME}

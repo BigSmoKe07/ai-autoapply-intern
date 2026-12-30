@@ -17,7 +17,6 @@ ONLY = re.compile(r"\b(?:only|exclusively)\b.*\bappl(?:y|ied|ying)\b", re.I)  # 
 TAKEN = re.compile(r"already (?:exists?|registered|taken|in use|been (?:used|taken|registered))", re.I)
 MAILED = re.compile(r"(?:verify|confirm|activate|validate) your (?:new )?(?:e-?mail|account)|(?:verification|confirmation|activation) (?:e-?mail|link)|check your (?:e-?mail|inbox)", re.I)
 TROUBLE = re.compile(r"invalid|incorrect|wrong|not (?:match|valid|found|recogni)|fail|error|required|already|must |unable|try again|locked|could ?n.t|cannot", re.I)
-FIRST = re.compile(r"\b(?:sign|log)[ -]?in\b|\bcreate (?:an? |your )?(?:profile|account)\b", re.I)
 # the button that belongs to a box comes behind it on the page; a "Sign in" in the header does not. A box inside a web component stands where the component does
 BEHIND = """(e, css) => { const deep = (sel, root = document) => [...root.querySelectorAll('*')].flatMap(e => [...(e.matches(sel) ? [e] : []), ...(e.shadowRoot ? deep(sel, e.shadowRoot) : [])]);
   const top = x => { while (x.getRootNode().host) x = x.getRootNode().host; return x; };
@@ -59,11 +58,9 @@ def _quiet():
 
 
 def asks_email(page):
-    """The box of a sign-in that asks for the email alone, and for a password, a code or a profile on its next page. Else None."""
-    asked = forms.read(page)
-    if len(asked) == 1 and asked[0]["kind"] == "text" and EMAIL.search(asked[0]["key"]) and not page.locator(PASSWORD).count() and FIRST.search(" ".join(_lines(page))):
-        return asked[0]
-    return None
+    """The box of a sign-in that asks for the email alone, and for a password, a code or a profile on its next page. Else None. Elsewhere a page like it is a form's first page."""
+    asked = forms.read(page) if forms._at(page, forms.SIGNED_OUT) and not page.locator(PASSWORD).count() else []
+    return asked[0] if len(asked) == 1 and asked[0]["kind"] == "text" and EMAIL.search(asked[0]["key"]) else None
 
 
 def _give_email(page, box, email):

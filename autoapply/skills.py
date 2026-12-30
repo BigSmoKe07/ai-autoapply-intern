@@ -19,9 +19,10 @@ def _patterns():
     return out
 
 
+@lru_cache(maxsize=256)  # a resume check asks for the same profile once a bullet
 def find(text, practices=True):
     """The names of the skills in this text. practices=False leaves out broad ones such as "Debugging"."""
-    return {name for name, (group, p) in _patterns().items() if (practices or group != "practices") and p.search(text)}
+    return frozenset(name for name, (group, p) in _patterns().items() if (practices or group != "practices") and p.search(text))
 
 
 def unknown(text, facts):

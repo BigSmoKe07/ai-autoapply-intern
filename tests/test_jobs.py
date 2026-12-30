@@ -26,7 +26,7 @@ def add(conn, st, *posts):
 
 def test_no_page_of_handshake_is_opened(conn, st, monkeypatch):
     monkeypatch.setattr(boards, "details", lambda url: pytest.fail("it asked"))
-    for link in ("https://app.joinhandshake.com/job-search/123", "https://lakeside.joinhandshake.com/jobs/5", "https://app.joinhandshake.co.uk/jobs/5", "https://app.joinhandshake.com?job=1", "https://app.joinhandshake.com:443/jobs/5"):
+    for link in ("https://app.joinhandshake.com/job-search/123", "https://lakeside.joinhandshake.com/jobs/5", "https://app.joinhandshake.co.uk/jobs/5", "https://app.joinhandshake.com?job=1", "https://app.joinhandshake.com:443/jobs/5", "https://me:@app.joinhandshake.com/jobs/5"):
         assert "Apply Externally" in jobs.add(conn, st, [{"url": link, "company": "Acme", "title": "Software Intern"}])[0]["error"]
         assert add(conn, st, post(url=link)) == []
     conn.execute("INSERT INTO postings (id, dedup_key, source, company, title, url) VALUES ('a:2', 'k', 'list', 'Acme', 'Intern', 'https://app.joinhandshake.com/jobs/5')")

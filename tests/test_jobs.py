@@ -43,7 +43,7 @@ def test_an_apply_link_to_handshake_is_not_followed(ctx):
     assert forms.open_form(ctx.new_page(), "https://careers.acme.example/1") is False and not any("handshake" in u for u in asked)
 
 
-def test_what_the_user_does_meanwhile_stays(conn, st):
+def test_what_the_user_does_meanwhile_stays(conn, st, ctx):
     """The watch asks the boards while the user works."""
     add(conn, st, post(text=""), post("greenhouse:2", "Data Intern", url=f"{GH}4", text=""))
 
@@ -58,6 +58,16 @@ def test_what_the_user_does_meanwhile_stays(conn, st):
     jobs.refresh(conn, rows[:1], st, ask)
     jobs.refresh(conn, rows[1:], st, ask)
     assert [tuple(r) for r in conn.execute("SELECT status, description FROM postings ORDER BY id")] == [("picked", "We use Go."), ("applied", "")]
+
+    def page(r):
+        c = db.connect()
+        c.execute("UPDATE postings SET status='picked' WHERE id='list:9'")
+        c.commit()
+        r.fulfill(content_type="text/html", body="U.S. citizenship is required.")
+    ctx.route("https://careers.acme.example/**", page)
+    add(conn, st, post("list:9", "Web Intern", url="https://careers.acme.example/9", text=""))
+    got = jobs.read(conn, ctx, {**st, "status": "student"}, "list:9")
+    assert (got["visa"], got["status"]) == ("blocked", "picked")
 
 
 def test_only_jobs_this_user_can_have_are_kept(conn, st):

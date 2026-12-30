@@ -39,9 +39,10 @@ def _message(m):
 
 def _deadline(d, now):
     """Words only: a link from a mail must not look checked because it stands on this page."""
+    ready = f"<p>/prep {escape(d['company'])} in Claude Code gets you ready.</p>" if d["kind"] == "interview" else ""
     said = " ".join(f"{label} {escape(d[k])}." for label, k in (("In the mail:", "said"), ("From", "sender")) if d[k])
     return (f"<div class=row><b>{escape(d['company'])}</b>, {deadlines.KINDS[d['kind']].lower()} {escape(deadlines.when(d['due'], now))}"
-            f"<br><small>{escape(d['title'] or '')}</small><p>{escape(d['what'])}</p><p><small>{said}</small></p></div>")
+            f"<br><small>{escape(d['title'] or '')}</small><p>{escape(d['what'])}</p>{ready}<p><small>{said}</small></p></div>")
 
 
 def _applied(conn):

@@ -5,6 +5,7 @@
       "Read(./**)",
       "Edit(private/tmp/**)",
       "Edit(private/logs/**)",
+      "Edit(private/prep/**)",
       "Edit(private/profile.md)",
       "Edit(private/memory.md)"
     ],

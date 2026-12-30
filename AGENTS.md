@@ -4,7 +4,7 @@ Finds internships and co-ops, writes a resume for each, fills the forms and draf
 
 `aa X` in these files means `uv run autoapply X`. Run it from the repo root, one command per call: `cd`, `&&` and pipes are refused in the daily run. `uv run autoapply --help` lists every command. Quote ids in single quotes.
 
-The work is described in `.claude/commands/`: setup, score, apply, daily, send. In an agent without slash commands, read the file and follow it.
+The work is described in `.claude/commands/`: setup, score, apply, daily, send, prep. In an agent without slash commands, read the file and follow it.
 
 ## Rules that never bend
 
@@ -25,11 +25,12 @@ The work is described in `.claude/commands/`: setup, score, apply, daily, send. 
 
 | Path | What |
 |---|---|
-| `rules/` | how to write resumes, letters, form answers and messages |
+| `rules/` | how to write resumes, letters, form answers, messages and interview prep |
 | `private/profile.md` | the user's facts; format in `examples/profile.md` |
 | `private/answers.json`, `private/settings.json` | from the setup page |
 | `private/learned.json` | answers the user corrected in a form and said to keep |
 | `private/out/<job>/` | resume, letter, answers and a picture of the form, per job |
+| `private/prep/` | interview prep, one page per company |
 | `private/tmp/` | your working files |
 
 ## Working on the code

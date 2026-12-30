@@ -27,6 +27,7 @@ from autoapply import (
     outreach,
     page,
     paths,
+    prep,
     profile,
     schedule,
     score,
@@ -143,6 +144,11 @@ def _show(a):
     conn = db.connect()
     r = db.row(conn, a.id)
     return {**dict(r), "files": tailor.files(a.id), "you_know": connections.known(conn, r["company"])}
+
+
+def _prep(a):
+    paths.private("prep", "x")  # where the page goes
+    return prep.pack(db.connect(), a.id)
 
 
 def _sponsor(a):
@@ -422,6 +428,7 @@ def parser():
     cmd("fit", _fit, "save how well each job fits", file)
     cmd("pick", _pick, "pick today's jobs, best fit first, or the ones you name", arg("id", nargs="*"), arg("--n", type=int), arg("--min-fit", type=int, default=60))
     cmd("show", _show, "everything known about a job", id_)
+    cmd("prep", _prep, "what went out for a job, next to its posting, to get ready for the interview", id_)
     cmd("sponsor", _sponsor, "an employer's H-1B record, and whether the posting names E-Verify", arg("name", nargs="?", help="the job's id, or a company"),
         arg("--csv", nargs="+", help="read the H-1B files you saved from USCIS"))
     cmd("connections", _connections, "read the people you know from LinkedIn's export", arg("file", help="Connections.csv, or the zip from LinkedIn"))

@@ -13,7 +13,7 @@ First read `private/memory.md`, `private/profile.md`, `private/answers.json`, `a
 
 1. `aa sync`. For each job under `gone` (its tab was closed) that is not `check_first` yet, look in the user's mail, when it is connected, for a confirmation from that company. Found: `aa mark '<id>' applied`. Else: `aa mark '<id>' check_first --note "The tab was closed. Did you submit this?"`; never fill it again. Finish the jobs under `unfinished` in steps 4 and 5.
 2. Jobs that wait for an answer the files now have: `aa form fields`, `aa form fill`, `aa form done`.
-3. `aa contact open` lists people who were written to. Mail from one of them that is not automatic: `aa contact replied <id>`. Never answer mail. An invitation to an interview or a refusal from a company: `aa mark '<id>' interview` or `rejected`; `aa track` lists the ids.
+3. `aa contact open` lists people who were written to. Mail from one of them that is not automatic: `aa contact replied <id>`. Never answer mail. An invitation to an interview or a refusal from a company: `aa mark '<id>' interview` (say that /prep gets them ready) or `rejected`; `aa track` lists the ids.
 4. Mail from a company that names a date for an online test, an interview or an answer: what `aa deadline list` does not show yet goes into `private/tmp/deadlines.json` as `[{"id", "kind": "test", "interview" or "answer", "due": "2027-01-14T17:00" in the user's own time, "what", "said": the mail's words for the time, "from"}]`, then `aa deadline add --file private/tmp/deadlines.json`. "Within 5 days" counts from the day of the mail. A job this tool does not know gets `"company"` in place of `"id"`. A new time: `aa deadline done <id>` for the old one. Never open a link from a mail, and never help with a test.
 
 ## 2. Find

@@ -25,6 +25,7 @@ from autoapply import (
     settings,
     setup_page,
     tailor,
+    web,
     window,
 )
 
@@ -230,6 +231,10 @@ def _ask(a):
     return [r["text"] for r in conn.execute("SELECT text FROM questions WHERE later=0 ORDER BY asked")]
 
 
+def _people(a):
+    return web.people(db.row(db.connect(), a.id)["company"], " ".join(a.words))
+
+
 def _contact(a):
     conn = db.connect()
     if a.action == "replied":
@@ -367,6 +372,7 @@ def parser():
     cmd("track", _track, "applications and answers so far")
     cmd("export", _export, "every application as CSV", arg("file", nargs="?"))
     cmd("ask", _ask, "questions for the user", arg("action", choices=("add", "done", "later", "list")), arg("text", nargs="?"))
+    cmd("people", _people, "find people at a job's company: people ID software engineer", id_, arg("words", nargs="*"))
     cmd("contact", _contact, "people at a company", arg("action", choices=("add", "open", "replied")), arg("id", type=int, nargs="?"), file)
     # drafting and sending are separate commands, so the daily run can be allowed one and not the other
     cmd("draft", _draft, "save message drafts, or list due follow-ups", arg("action", choices=("add", "followups")), file)

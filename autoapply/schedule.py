@@ -12,7 +12,7 @@ from autoapply import paths, settings
 NAME = "ai-autoapply-intern"
 ALONE = "AUTOAPPLY_UNATTENDED"  # set for everything the daily run starts; the command line then refuses what needs the user
 RUN = "uv run autoapply"
-COMMANDS = ("doctor", "sync", "settings", "profile", "score", "shortlist", "read", "fit", "pick", "show", "resume", "cover", "form", "review", "mark", "ask", "contact", "draft", "track", "today")
+COMMANDS = ("doctor", "sync", "settings", "profile", "score", "shortlist", "read", "fit", "pick", "show", "resume", "cover", "form", "review", "mark", "ask", "people", "contact", "draft", "track", "today")
 MAIL = ("search_threads", "get_thread", "get_message")
 PEOPLE = ("firecrawl_search", "people_company_search", "people_company_enrich")  # when the user has connected Firecrawl to Claude Code
 MAIL_WRITES = ("send_message", "reply", "forward", "create_draft", "update_draft")

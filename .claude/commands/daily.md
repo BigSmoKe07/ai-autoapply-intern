@@ -44,7 +44,7 @@ For each filled job: `aa review '<id>'`. Every answer must be backed by the user
 
 Only when `emails` or `linkedin_send` is on. By `rules/outreach.md`:
 
-1. Find people with a web search, such as `site:linkedin.com/in "<company>" "<school>" software engineer`.
+1. In the order of the `who` setting, find people with `aa people '<id>' '"<school>" software engineer'`, then the work without the school, then `recruiter`. Take only those whose text shows them there now. An email address may be on the company's own page: look with a web search.
 2. `aa contact add --file private/tmp/people.json`: `[{"company", "name", "role", "why", "email", "email_source": "published" or "verified", "linkedin_url"}]`.
 3. `aa draft add --file private/tmp/messages.json`: `[{"contact_id", "posting_id", "channel": "email", "subject", "body"}]`. Without an email, and with `linkedin_send` on: `"channel": "linkedin_invite"`.
 4. `aa draft followups` lists people to follow up with: `"kind": "followup"`, and as subject "Re: " with `first_subject`.

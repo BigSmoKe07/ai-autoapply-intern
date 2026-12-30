@@ -202,3 +202,13 @@ def test_web_search_reads_every_hit_at_its_source(st, monkeypatch):
     def limit(url, body, headers):
         raise HTTPError(url, 429, "", {}, None)
     assert "free key" in web.search(st, limit, details)[2]
+    with pytest.raises(ValueError, match="free key"):
+        web.people("Acme", "recruiter", limit)
+
+
+def test_people_are_public_profiles_only(monkeypatch):
+    monkeypatch.setattr(web.keys, "get", lambda name: None)
+    asked = []
+    hits = {"data": {"web": [{"url": "https://uk.linkedin.com/in/jo-doe-1?trk=x", "title": "Jo Doe", "description": "Engineer at Acme"}, {"url": "https://linkedin.com/jobs/view/1"}, {"url": "https://linkedin.com.evil.test/in/x"}]}}
+    assert web.people("Acme", "recruiter", lambda url, body, headers: asked.append(body["query"]) or hits) == [{"linkedin_url": "https://www.linkedin.com/in/jo-doe-1", "title": "Jo Doe", "description": "Engineer at Acme"}]
+    assert asked == ['site:linkedin.com/in "Acme" recruiter']

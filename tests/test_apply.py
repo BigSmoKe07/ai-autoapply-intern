@@ -125,9 +125,6 @@ def test_a_new_resume_takes_the_yes_back(conn, ctx):
     (tailor.out_dir("g:1") / "Jordan_Rivera_Cover_Letter.pdf").write_text("x")  # the form has no place for it
     seen = apply.review(conn, ctx, "g:1")
     assert list(seen["files"]) == ["Resume"] and "files" not in seen["answers"]
-    page.evaluate("r.replaceWith('Jordan_Rivera_Resume.pdf')")  # as Greenhouse does after the upload
-    assert apply.done(conn, ctx, "g:1")["status"] == "filled" and list(apply.review(conn, ctx, "g:1")["files"]) == ["Resume"]
-    seen = apply.review(conn, ctx, "g:1")
     apply.approve(conn, ctx, "g:1", seen["code"])
     new = tailor.out_dir("g:1") / "Jordan_Rivera_Resume.pdf"
     new.write_text("another")
@@ -138,6 +135,13 @@ def test_a_new_resume_takes_the_yes_back(conn, ctx):
     conn.execute("UPDATE postings SET status='check_first'")
     with pytest.raises(ValueError, match="only a picked job"):
         cli._picked(conn, "g:1")
+
+
+def test_a_form_that_takes_the_file_box_away_still_has_the_file(conn, ctx):  # Greenhouse shows a bar while it uploads, then the name
+    settings.save({"submit": "ask"})
+    page = filled(conn, ctx, extra="<script>r.onchange = () => { const b = document.createElement('b'); r.replaceWith(b); setTimeout(() => b.textContent = 'Jordan_Rivera_Resume.pdf', 400) }</script>")
+    page.get_by_text("Jordan_Rivera_Resume.pdf").wait_for()
+    assert apply.done(conn, ctx, "g:1")["status"] == "filled" and list(apply.review(conn, ctx, "g:1")["files"]) == ["Resume"]
 
 
 def test_a_page_too_long_for_a_picture_is_marked_all_the_same(conn, ctx, monkeypatch):

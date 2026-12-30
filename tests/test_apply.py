@@ -296,7 +296,7 @@ def test_an_answer_counts_only_for_a_sent_application(conn):
     apply.mark(conn, "g:1", "applied")
     apply.outcome(conn, "g:1", "interview")
     got = page.track(conn)
-    assert got["applied"] == 1 and got["interview"] == 1 and got["by_source"] == {"list": {"applied": 1, "interview": 1}}
+    assert got["applied"] == 1 and got["interview"] == 1 and got["what_works"]["source"] == {"list": {"applied": 1, "interviews": 1}}
 
 
 def test_page_and_export_never_run_what_a_posting_says(conn, tmp_path):

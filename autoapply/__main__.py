@@ -17,10 +17,12 @@ from autoapply import (
     db,
     deadlines,
     doctor,
+    ghosts,
     jobs,
     keys,
     learn,
     linkedin,
+    lists,
     onepassword,
     outreach,
     page,
@@ -101,17 +103,20 @@ def _search(a):
 
 
 def _add(a):
-    return jobs.add(db.connect(), settings.load(), _json(a.file, list) if a.file else [{"url": u} for u in a.url])
+    conn, st = db.connect(), settings.load()
+    out = jobs.add(conn, st, _json(a.file, list) if a.file else [{"url": u} for u in a.url])
+    past = ghosts.history(lists.fetch_lists(hours=24), st["terms"])
+    return [{**r, **({"signs": s} if "id" in r and (s := ghosts.signs(conn, db.row(conn, r["id"]), past)) else {})} for r in out]
 
 
 def _shortlist(a):
     conn, st = db.connect(), settings.load()
     out, visa = [], st["status"] in sponsors.FOR
-    h1b = sponsors.table() if visa else None
+    h1b, past = sponsors.table() if visa else None, ghosts.history(lists.fetch_lists(hours=24), st["terms"])
     for r in jobs.refresh(conn, jobs.shortlist(conn, st, 2 * a.limit), st):
         d = db.row(conn, r["id"])
         out.append({k: d[k] for k in ("id", "company", "title", "location", "url", "role", "visa", "season", "posted", "warnings")} | {"description": (d["description"] or "").strip()[:MAX_TEXT]}
-                   | ({"you_know": who} if (who := connections.known(conn, d["company"])) else {}) | (sponsors.about(d["company"], d["description"] or "", h1b) if visa else {}))
+                   | ({"signs": s} if (s := ghosts.signs(conn, d, past)) else {}) | ({"you_know": who} if (who := connections.known(conn, d["company"])) else {}) | (sponsors.about(d["company"], d["description"] or "", h1b) if visa else {}))
     out = sorted(out, key=lambda r: not r["description"])[:a.limit]  # what can be read now comes first
     file = paths.private("tmp", "shortlist.json")
     paths.save_json(file, out)

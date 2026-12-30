@@ -4,9 +4,10 @@ import io
 from datetime import date, datetime, timedelta
 from html import escape
 
-from autoapply import apply, connections, deadlines, learn, outreach, paths
+from autoapply import apply, connections, deadlines, learn, outreach, paths, tailor
 
 OUTCOMES = ("interview", "offer", "rejected")
+RIPE, ENOUGH = 14, 10
 NAMES = {"": "Waiting", "interview": "Interview", "offer": "Offer", "rejected": "Rejected"}
 HOW = {"email": "Email to", "linkedin_invite": "LinkedIn invite, no note, to", "linkedin_msg": "LinkedIn message to"}
 STYLE = """:root{color-scheme:light;--ink:#1d2329;--pen:#1c3faa;--rule:#59646e;--hair:#b9c1c7}*{box-sizing:border-box}
@@ -44,7 +45,7 @@ def _deadline(d, now):
 
 
 def _applied(conn):
-    return conn.execute("SELECT id, company, title, location, url, role, source, applied_at, COALESCE(outcome, '') outcome FROM postings WHERE status='applied' ORDER BY applied_at DESC, id").fetchall()
+    return conn.execute("SELECT id, company, title, location, url, role, source, fit, posted, applied_at, COALESCE(outcome, '') outcome FROM postings WHERE status='applied' ORDER BY applied_at DESC, id").fetchall()
 
 
 def render(conn, mode="me", today=None):
@@ -75,6 +76,10 @@ def render(conn, mode="me", today=None):
     said = f"{len(done)} application{'s' if len(done) != 1 else ''}, {week} in the last 7 days. " + ", ".join(f"{n} {k}{'s' if n != 1 and k != 'rejected' else ''}" for k, n in heard.items() if n) if done else "No applications yet."
     rows = "".join(f"<tr><td>{(r['applied_at'] or '')[:10]}<td>{escape(r['company'])}<td>{escape(r['title'])}<td>{NAMES[r['outcome']]}" for r in done[:200])
     table = f"<section><h2>Applied <span>{len(done)}</span></h2><div class=wide><table><tr><th>Date<th>Company<th>Role<th>Answer{rows}</table></div></section>" if done else ""
+    shares = [(trait, v, n) for trait, values in works(conn, today).items() for v, n in values.items() if "share" in n]
+    if any(n["interviews"] for *_, n in shares):
+        rows = "".join(f"<tr><td>{escape(trait.capitalize())}<td>{escape(v)}<td>{n['applied']}<td>{n['interviews']}<td>{n['share']}" for trait, v, n in shares)
+        table += f"<section><h2>What works</h2><p class=none>Applications that have an answer or are {RIPE} days old. A difference between small numbers is often chance.</p><div class=wide><table><tr><th>What<th><th>Applied<th>Interviews<th>Share{rows}</table></div></section>"
     empty = "" if body else "<section><p class=none>Nothing is waiting. Run /daily in Claude Code to find jobs and fill their forms.</p></section>"
     return (f"<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Today, AI AutoApply Intern</title><style>{STYLE}</style>"
             f"<main><h1>{today:%A}, {today:%B} {today.day}</h1><p>{escape(said)}</p>{empty}{body}{table}</main></html>")
@@ -92,12 +97,42 @@ def show(path, ctx):
     page.bring_to_front()
 
 
+def _traits(conn, r):
+    """What may have made a difference for one application: {question: [answers]}."""
+    d, fit = tailor.out_dir(r["id"]), r["fit"]
+    kinds = {m["kind"] for m in conn.execute("SELECT kind FROM messages WHERE posting_id=? AND status='sent'", (r["id"],))}
+    days = (date.fromisoformat(r["applied_at"][:10]) - date.fromisoformat(r["posted"][:10])).days if r["posted"] and r["applied_at"] else None
+    return {"role": [r["role"]], "source": [r["source"]],
+            "fit": [] if fit is None else ["80 and up" if fit >= 80 else "70 to 79" if fit >= 70 else "under 70"],
+            "days after posting": [] if days is None else ["0 to 1" if days < 2 else "2 to 3" if days < 4 else "4 to 7" if days < 8 else "over 7"],
+            "letter": ["with" if (d / "cover.txt").exists() else "without"],
+            "people": ["asked for a referral"] * ("referral" in kinds) + ["wrote to someone"] * ("initial" in kinds) or ["nobody"],
+            "project on the resume": [p["name"] for p in (paths.load_json(d / "resume.json") or {}).get("projects", [])]}
+
+
+def works(conn, today=None):
+    """{trait: {value: {"applied", "interviews", "share"}}}, to see what works. An application counts once it has an answer or is RIPE days old; a share needs ENOUGH of them."""
+    old, out = ((today or date.today()) - timedelta(days=RIPE)).isoformat(), {}
+    for r in _applied(conn):
+        if r["outcome"] or (r["applied_at"] or "9") < old:
+            for trait, values in _traits(conn, r).items():
+                for v in filter(None, values):
+                    n = out.setdefault(trait, {}).setdefault(v, {"applied": 0, "interviews": 0})
+                    n["applied"] += 1
+                    n["interviews"] += r["outcome"] in ("interview", "offer")
+    for values in out.values():
+        for n in values.values():
+            if n["applied"] >= ENOUGH:
+                n["share"] = f"{100 * n['interviews'] / n['applied']:.0f}%"
+    return out
+
+
 def track(conn):
-    """Applications and answers so far, by role and by where the job was found, to see what works."""
+    """Applications and answers so far, and what the ones that led to an interview had in common."""
     done = _applied(conn)
-    count = lambda rows: {"applied": len(rows), **{k: n for k in OUTCOMES if (n := sum(r["outcome"] == k for r in rows))}}
-    by = lambda key: {v: count([r for r in done if r[key] == v]) for v in dict.fromkeys(r[key] for r in done)}
-    return {**count(done), "by_role": by("role"), "by_source": by("source"), "jobs": [{k: r[k] for k in ("id", "company", "title", "applied_at", "outcome")} for r in done]}
+    return {"applied": len(done), **{k: n for k in OUTCOMES if (n := sum(r["outcome"] == k for r in done))}, "what_works": works(conn),
+            "note": f"counted once answered or {RIPE} days old; under {ENOUGH} applications a number says little, so it has no share",
+            "jobs": [{k: r[k] for k in ("id", "company", "title", "applied_at", "outcome")} for r in done]}
 
 
 def export(conn, path):

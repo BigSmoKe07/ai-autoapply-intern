@@ -15,12 +15,12 @@ HOURS = 2  # less than the shortest time between two rounds of the watch
 _STARTS = {"winter": 1, "spring": 1, "summer": 5, "fall": 8}
 
 
-def fetch_lists(fetch=fetch_json):
-    """All entries of both lists, from a copy at most HOURS old."""
+def fetch_lists(fetch=fetch_json, hours=HOURS):
+    """All entries of both lists, from a copy at most so many hours old."""
     out = []
     for repo in REPOS:
         copy = paths.private("cache", repo.replace("/", "_") + ".json")
-        if not copy.exists() or time.time() - copy.stat().st_mtime > HOURS * 3600:
+        if not copy.exists() or time.time() - copy.stat().st_mtime > hours * 3600:
             try:
                 paths.save_json(copy, fetch(RAW.format(repo), timeout=120))
             except Exception as e:  # an old copy beats none

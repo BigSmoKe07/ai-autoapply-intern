@@ -71,6 +71,8 @@ def ingest(conn, posts, st, day=None):
                 continue
             p.description = text
             key = _key(conn, p)
+            # a job that was closed and is up again under a new number is a new chance; the old one keeps its place under another key
+            conn.execute("UPDATE postings SET dedup_key=dedup_key || ' closed ' || id WHERE dedup_key=? AND status='closed' AND id<>?", (key, p.id))
             cur = conn.execute(f"INSERT OR IGNORE INTO postings ({COLS.replace(', status', '')}, dedup_key, description) VALUES ({','.join('?' * 15)})",
                                (p.id, p.source, p.company, p.title, p.location, p.url, filters.season(p.title, text, st["terms"]), v, rank(p, st, mine, friends),
                                 role_of(p.title, st["roles"]), "\n".join(warnings), p.posted, day or today(), key, text))

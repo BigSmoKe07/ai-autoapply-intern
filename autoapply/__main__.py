@@ -331,7 +331,7 @@ def parser():
     cmd("profile", _profile, "check private/profile.md")
     cmd("score", _score, "score a resume from 0 to 100 and say what to fix", arg("file", help="PDF, text or Markdown"), arg("--role", choices=tuple(paths.data("roles.json")), help="the kind of job it is for"),
         arg("--posting", help="score the keywords against one job: its id, or a text file"), arg("--json", action="store_true"))
-    cmd("search", _search, "find new jobs", arg("--no-web", action="store_true", help="skip the web search"), arg("--boards", action="store_true", help="also read the board of every company on the lists; takes some minutes"))
+    cmd("search", _search, "find new jobs", arg("--no-web", action="store_true", help="skip the web search"), arg("--boards", action="store_true", help="also read the companies' own boards; takes some minutes"))
     cmd("add", _add, "add jobs by link", arg("url", nargs="*"), file)
     cmd("shortlist", _shortlist, "write the best new jobs to private/tmp/shortlist.json", arg("--limit", type=int, default=40))
     cmd("read", _read, "read a posting from its page, when the shortlist has no description", id_)

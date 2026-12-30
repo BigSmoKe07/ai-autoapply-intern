@@ -17,7 +17,7 @@ First read `private/memory.md`, `private/profile.md`, `private/answers.json`, `a
 
 ## 2. Find
 
-A scheduled run has searched already. Else run `aa search`; with `--boards`, in the background, it also reads the board of every company on the lists, which takes some minutes.
+A scheduled run has searched already. Else run `aa search`; with `--boards`, in the background, it also reads the companies' own boards, which takes some minutes. Workday boards are read only for the companies in the `dream` setting.
 
 ## 3. Choose
 

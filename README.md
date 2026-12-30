@@ -6,7 +6,7 @@ Finds internships and co-ops, writes a one-page resume for each, fills the appli
 
 ## Start
 
-You need git and Claude Code, which needs a paid Claude plan or an API key.
+You need git and Claude Code, which needs a paid Claude plan or an API key. On Linux you also need curl. In a terminal:
 
 ```bash
 git clone https://github.com/BigSmoKe07/ai-autoapply-intern
@@ -15,18 +15,18 @@ sh install.sh
 claude
 ```
 
-On Windows run `powershell -ExecutionPolicy Bypass -File install.ps1` instead of `sh install.sh`.
+On Windows run `powershell -ExecutionPolicy Bypass -File install.ps1` instead of `sh install.sh`. When the installer says to open a new terminal, do that before you type `claude`.
 
-In Claude Code type `/setup`. It opens the page above, reads your resume, asks for what the resume leaves out, and builds a better one with its score.
+Now you are in Claude Code. Type `/setup`. It opens the page above, reads your resume, asks for what the resume leaves out, and builds a better one with its score.
 
 | Then type | to |
 |---|---|
-| `/score resume.pdf` | get a score, the three fixes that gain most and, if you like, a rebuilt resume |
+| `/score` and a PDF, dragged into the window | get a score, the three fixes that gain most and, if you like, a rebuilt resume |
 | `/apply <links>` | get a resume, a cover letter and a filled form for each job you name |
 | `/daily` | find new jobs, pick the ones that fit you best and prepare those |
 | `/send` | record what you submitted and send the messages you approve |
 
-`uv run autoapply schedule on --at 08:30` runs `/daily` every morning. The computer has to be awake then.
+Commands that start with `uv run` go in a terminal, in this folder. `uv run autoapply schedule on --at 08:30` runs `/daily` every morning. The computer has to be awake then.
 
 ## Score a resume
 
@@ -86,14 +86,14 @@ A message says who you are and why you write to this person, and asks one questi
 ## Where the jobs come from
 
 - the internship lists on GitHub by [Simplify](https://github.com/SimplifyJobs/Summer2027-Internships) and [vanshb03](https://github.com/vanshb03/Summer2027-Internships)
-- the Greenhouse, Lever, Ashby, SmartRecruiters and Workday boards of the companies on those lists
+- the Greenhouse, Lever, Ashby and SmartRecruiters boards of the companies on those lists, and the Workday boards of the companies you want most
 - web search by [Firecrawl](https://www.firecrawl.dev), which works without an account. A free key raises the limit: `uv run autoapply key set firecrawl`
 
 ## What leaves your computer
 
 Your data is in `private/`, which git ignores. Passwords and keys are in your system's password store. This goes out:
 
-- to Claude: your profile, your answers, the postings and the forms. Voluntary answers such as disability are among them if you give them.
+- to Claude: your resume, your profile, your answers, the postings, the forms, and mail about your applications if you connect a mail account. Voluntary answers such as disability are among them if you give them.
 - to employers: what is in their form. Some sites, Workday among them, save each page before you submit.
 - to web search: role, season, place, company, and your school when it looks for alumni.
 - to your mail service and LinkedIn: the messages you approve.

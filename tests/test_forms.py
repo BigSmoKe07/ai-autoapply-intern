@@ -30,7 +30,7 @@ def test_fill_answers_revealed_questions_and_reports_missing(form, tmp_path):
     got = forms.fill(form, {"First Name": "Jordan", "Country": "United States", "Need a visa?": "No", "Hispanic or Latino?": "No",
                             "Race": "White", "Seasons": ["Summer 2027"], "I have read the terms": True, "Work in person?": "Yes",
                             "School": "State University of Lakeside North", "Hidden": "x", "Website": "x"}, {"Resume": str(pdf)})
-    assert got["failed"] == {}
+    assert got["failed"] == dict.fromkeys(("Hidden", "Website"), "the page does not show this question")
     assert set(got["filled"]) == {"First Name", "Country", "Need a visa?", "Hispanic or Latino?", "Race", "Seasons",
                                   "I have read the terms", "Work in person?", "School", "Resume"}
     assert [m["key"] for m in got["missing"]] == ["Why us?"]
@@ -45,6 +45,13 @@ def test_a_picked_list_answer_can_be_read_and_changed(form):
     for name in ("Univ of A", "State University of Lakeside - North"):
         assert forms.fill(form, {"School": name})["failed"] == {}
         assert {q["key"]: q["value"] for q in forms.read(form)}["School"] == name
+
+
+def test_an_answer_that_cannot_be_read_back_is_reported(browser):
+    page = browser.new_page()
+    page.set_content("<label>Team <input oninput='this.parentElement.remove()'></label>")
+    got = forms.fill(page, {"Team": "Robots"})
+    assert got["filled"] == [] and got["failed"] == {"Team": "the page does not show this question any more"}
 
 
 LEVER = """<li class=application-question><label><div class=application-label>Current location<span>✱</span></div>

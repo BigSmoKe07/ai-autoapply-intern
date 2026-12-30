@@ -105,8 +105,10 @@ def _auto(page, r):
         if not known:
             break
     seen = {q["key"]: q for q in asked}
+    now = forms.read(page)
     left = [{k: v for k, v in {**q, "options": q["options"] or seen.get(q["key"], q)["options"], "tried": failed.get(q["key"])}.items() if v not in (None, [], "") and k not in ("n", "value")}
-            for q in forms.read(page) if not q["value"] and (q["kind"] != "file" or "Cover Letter" not in up and re.search("cover", q["key"], re.I))]
+            for q in now if not q["value"] and (q["kind"] != "file" or "Cover Letter" not in up and re.search("cover", q["key"], re.I))]
+    left += [{"key": k, "tried": failed[k]} for k in failed.keys() - {q["key"] for q in now}]
     _note_answers(page, r["id"])
     return {"filled": filled, "left": left, "missing": forms.missing(page, {} if workday.step(page) else up)}
 

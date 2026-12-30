@@ -552,6 +552,8 @@ def fill(page, answers, files=None):
         for q in after:  # Ashby sets the month itself once a year is picked
             if q["value"] and q["kind"] != "file" and q["key"] not in tries and q["value"] != before.get(q["key"]):
                 chose[q["key"]] = q["value"] + " (set by the page)"
+        for k in answers.keys() - {q["key"] for q in after}:  # never silent: what cannot be read back is missing from the review too
+            failed.setdefault(k, "the page does not show this question" + (" any more" if k in tries else ""))
     empty = {q["key"] for q in left}
     return {"filled": sorted(k for k in tries if k not in failed and k not in empty), "failed": failed, "chose": chose,
             "missing": [{k: q[k] for k in ("key", "kind", "options")} for q in left]}

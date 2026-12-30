@@ -270,7 +270,8 @@ def _message(a):
     conn, today = db.connect(), db.today()
     if a.action == "ready":
         outreach.restart(conn)
-        return outreach.ready(conn, today)
+        ready = outreach.ready(conn, today)
+        return {"ready": ready, "later": [{k: r[k] for k in ("id", "name", "company", "title", "status", "posting_status")} for r in outreach.waiting(conn) if r not in ready]}
     if not a.ids:
         raise ValueError("which message? give its id")
     if a.action == "approve":

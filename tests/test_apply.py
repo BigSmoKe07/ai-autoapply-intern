@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from autoapply import __main__ as cli
-from autoapply import apply, forms, keys, page, settings, tailor, window
+from autoapply import apply, db, forms, keys, outreach, page, settings, tailor, window
 
 PAGES = (Path(__file__).parent / "pages").as_uri()
 NOW = datetime(2026, 12, 24, 9)
@@ -359,6 +359,18 @@ def test_one_bad_item_does_not_lose_the_rest(conn, home, capsys):
     (home / "messages.json").write_text(json.dumps([{"channel": "email"}, "text", {"contact_id": 1, "posting_id": "g:1", "channel": "email"}]))
     cli.main(["draft", "add", "--file", str(home / "messages.json")])
     assert [bool(r["error"]) for r in json.loads(capsys.readouterr().out)] == [True] * 3
+
+
+def test_drafts_of_a_job_not_applied_to_are_listed_for_later(conn, capsys):
+    c = outreach.add_contact(conn, "Acme", "Ann Lee", "Engineer", "alum", "ann@acme.example", "published")
+    ids = []
+    for id, status in (("g:1", "applied"), ("g:2", "filled")):
+        job(conn, id, status)
+        ids.append(outreach.queue(conn, c, id, "email", db.today(), "Short note.", "Hi"))
+        c = outreach.add_contact(conn, "Acme", "Bo Ray", "Engineer", "alum", "bo@acme.example", "published")
+    cli.main(["message", "ready"])
+    out = json.loads(capsys.readouterr().out)
+    assert [[r["id"] for r in out[k]] for k in ("ready", "later")] == [[ids[0]], [ids[1]]] and out["later"][0]["posting_status"] == "filled"
 
 
 def test_the_daily_run_cannot_do_what_needs_the_user(conn, capsys, monkeypatch):

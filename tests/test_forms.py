@@ -226,6 +226,12 @@ def test_a_question_is_named_by_the_text_above_it_when_nothing_else_does(page):
     assert [q["value"] for q in forms.read(page)] == ["No", "", "Robots.", "", ""]
 
 
+def test_choices_inside_a_web_component_do_not_stop_the_reading(page):
+    page.set_content("""<label>Name<input></label><p>Will you need a visa?</p><x-ask></x-ask><script>customElements.define('x-ask', class extends HTMLElement { connectedCallback() {
+      this.attachShadow({mode: 'open'}).innerHTML = '<label><input type=radio name=v>Yes</label><label><input type=radio name=v>No</label>'; } })</script>""")
+    assert forms.read(page)[0]["key"] == "Name"
+
+
 def test_a_corrected_checkbox_answer_replaces_the_old_one(browser):
     page = browser.new_page()
     page.set_content("<fieldset><legend>Race</legend><label><input type=checkbox checked>Not Latino</label><label><input type=checkbox>Latino (any country)</label></fieldset>")

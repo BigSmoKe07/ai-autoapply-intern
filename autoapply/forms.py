@@ -171,7 +171,7 @@ READ = r"""() => {
                 (type === 'radio' ? e.closest('[class*=question], li') : null);
       const peers = type === 'radio' && e.name ? deep('input[type=radio]').filter(x => x.name === e.name && x.form === e.form) : [e];
       const loose = peers.length > 1 && !(box && peers.every(x => box.contains(x)));  // Breezy: each choice is a list item of its own
-      if (loose) for (box = up(e); !peers.every(x => box.contains(x)); box = up(box));
+      if (loose) for (box = up(e); box && !peers.every(x => box.contains(x)); box = up(box));
       const many = type === 'radio' && box && new Set([...box.querySelectorAll('input[type=radio]')].map(x => x.name)).size > 1;
       const same = many && [...box.querySelectorAll('input[type=radio]')].find(x => x.name === e.name);
       const group = same || box || e;  // SMS and WhatsApp consent under one label are two questions

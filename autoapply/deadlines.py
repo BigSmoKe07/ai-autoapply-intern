@@ -24,9 +24,9 @@ def add(conn, d):
         raise ValueError("the job's id is needed, or the company")
     text = {k: " ".join(str(d.get(k) or "").split())[:300] for k in ("what", "said", "from")}
     conn.execute("INSERT OR IGNORE INTO deadlines (posting_id, company, kind, due, what, said, sender) VALUES (?,?,?,?,?,?,?)",
-                 (d.get("id"), company, d["kind"], due, text["what"], text["said"], text["from"]))
+                 (d.get("id") or "", company, d["kind"], due, text["what"], text["said"], text["from"]))
     conn.commit()
-    r = conn.execute("SELECT * FROM deadlines WHERE company=? AND kind=? AND due=?", (company, d["kind"], due)).fetchone()
+    r = conn.execute("SELECT * FROM deadlines WHERE posting_id=? AND company=? AND kind=? AND due=?", (d.get("id") or "", company, d["kind"], due)).fetchone()
     return {k: r[k] for k in ("id", "company", "kind", "due", "done")}
 
 

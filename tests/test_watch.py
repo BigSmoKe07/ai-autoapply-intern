@@ -114,6 +114,14 @@ def test_deadlines(conn):
     assert len(deadlines.waiting(conn, NOW)) == 1 and deadlines.add(conn, {"id": "a:1", "kind": "test", "due": "2027-01-14T17:00"})["done"] == 1
 
 
+def test_two_roles_at_one_company_have_their_own_deadlines(conn):
+    for id in ("a:1", "a:2"):
+        put(conn, id)
+        deadlines.add(conn, {"id": id, "kind": "test", "due": "2027-01-14"})
+    conn.execute("UPDATE postings SET status='applied', outcome='rejected' WHERE id='a:1'")
+    assert [r["posting_id"] for r in deadlines.waiting(conn, NOW)] == ["a:2"]
+
+
 def test_a_refusal_ends_its_deadlines(conn):
     put(conn, "a:1")
     deadlines.add(conn, {"id": "a:1", "kind": "interview", "due": "2027-01-14"})

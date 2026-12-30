@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS edits (  -- what the user changed in a filled form; d
 CREATE TABLE IF NOT EXISTS alerts (id TEXT PRIMARY KEY, why TEXT, at TEXT);  -- jobs the watch has looked at; why is empty when there was nothing to tell
 CREATE TABLE IF NOT EXISTS deadlines (
     id INTEGER PRIMARY KEY, posting_id TEXT, company TEXT, kind TEXT, due TEXT, what TEXT, said TEXT, sender TEXT,
-    done INTEGER DEFAULT 0, told INTEGER, UNIQUE(company, kind, due)
+    done INTEGER DEFAULT 0, told INTEGER, UNIQUE(posting_id, company, kind, due)
 );
 """
 

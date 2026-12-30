@@ -293,9 +293,9 @@ def sync(conn, ctx, now=None):
     dropped, and only the user knows which. unfinished: a run stopped before the form was done, or Workday dropped it."""
     now = now or datetime.now()
     out = {"applied": [], "expired": [], "gone": [], "open": [], "unfinished": []}
-    for r in conn.execute(f"SELECT id, company, title, url, tab, filled_at, status FROM postings WHERE status IN {(*OPEN, 'picked', 'tailored', 'submitting')}").fetchall():
+    for r in conn.execute(f"SELECT id, company, title, url, tab, filled_at, status, note FROM postings WHERE status IN {(*OPEN, 'picked', 'tailored', 'submitting')}").fetchall():
         page = window.find(ctx, r["tab"])
-        info = {k: r[k] for k in ("id", "company", "title", "url")}
+        info = {k: r[k] for k in ("id", "company", "title", "url", "status", "note")}
         days = TAB_DAYS if page else GONE_DAYS  # a closed tab may mean "submitted", so it waits longer for an answer
         old = r["filled_at"] and datetime.fromisoformat(r["filled_at"]) < now - timedelta(days=days)
         if page and _confirmed(page):

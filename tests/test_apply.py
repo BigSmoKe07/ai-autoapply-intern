@@ -165,9 +165,13 @@ def test_sync(conn, ctx):
         p = ctx.new_page()
         p.goto("https://acme.wd5.myworkdayjobs.com" + path)
         job(conn, id, was, tab=window.tab_id(p), filled_at=day)
-    got = {k: [r["id"] for r in v] for k, v in apply.sync(conn, ctx, NOW).items()}
+    rows = apply.sync(conn, ctx, NOW)
+    got = {k: [r["id"] for r in v] for k, v in rows.items()}
     assert got == {"applied": ["sent"], "expired": ["old"], "gone": ["gone", "shut"], "open": ["trap", "text", "died", "home"], "unfinished": ["cut", "lost"]}
     assert status(conn, "died") == "check_first" and len(ctx.pages) == 7
+    assert [r["status"] for r in rows["open"]] == ["filled", "check_first", "submitting", "filled"]
+    html = page.render(conn, today=NOW.date())
+    assert "Too late" in html and "after 7 days" in html  # said, not dropped in silence
 
 
 def test_a_wrong_workday_password_is_tried_once_then_asked_about(conn, ctx, monkeypatch):

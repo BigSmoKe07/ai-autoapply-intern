@@ -33,11 +33,13 @@ def add_contact(conn, company, name, role, why, email=None, email_source=None, l
         raise ValueError("linkedin_url must be https://www.linkedin.com/in/<name>")
     if not email and not linkedin_url:
         raise ValueError("an email or a linkedin_url is required")
-    row = conn.execute("SELECT id FROM contacts WHERE (lower(company)=lower(?) AND lower(name)=lower(?))"
+    row = conn.execute("SELECT id, email, linkedin_url FROM contacts WHERE (lower(company)=lower(?) AND lower(name)=lower(?))"
                        " OR lower(email)=lower(?) OR lower(linkedin_url)=lower(?)", (company, name, email, linkedin_url)).fetchone()
     if row:
         conn.execute("UPDATE contacts SET role=?, why=?, email=COALESCE(?, email), email_source=COALESCE(?, email_source),"
                      " linkedin_url=COALESCE(?, linkedin_url) WHERE id=?", (role, why, email, email_source, linkedin_url, row["id"]))
+        if email and email != row["email"] or linkedin_url and linkedin_url != row["linkedin_url"]:  # the yes was for the old address
+            conn.execute("UPDATE messages SET status='queued' WHERE contact_id=? AND status='approved'", (row["id"],))
         conn.commit()
         return row["id"]
     cur = conn.execute("INSERT INTO contacts (company, name, role, why, email, email_source, linkedin_url) VALUES (?,?,?,?,?,?,?)",

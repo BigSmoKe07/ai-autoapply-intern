@@ -103,6 +103,17 @@ def test_claim_once_and_only_when_approved(conn):
     assert o.ready(conn, D) == [] and [r["status"] for r in o.waiting(conn)] == ["sending"]
 
 
+def test_a_yes_is_for_one_address(conn):
+    job(conn)
+    m = mail(conn, person(conn))
+    o.approve(conn, [m], D)
+    person(conn)  # found again, nothing new
+    assert conn.execute("SELECT status FROM messages").fetchone()[0] == "approved"
+    person(conn, email="ann@other.example")
+    with pytest.raises(ValueError, match="queued, not approved"):
+        o.claim(conn, m, D)
+
+
 def test_followups_wait_a_week_stop_at_two_and_at_a_reply(conn):
     settings.save({"followups": 2})
     job(conn)

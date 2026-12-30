@@ -128,6 +128,12 @@ def test_apply_is_pressed_only_where_it_opens_a_form(page, site, pressed):
             forms.press(page, page.locator("button"))
 
 
+@pytest.mark.parametrize("says, found", [("Sam_Resume.pdf failed to upload", True), ("We couldn’t upload your file.", True), ("If your file failed to upload, write to us.", False), ("Files over 5 MB cannot be uploaded.", False)])
+def test_a_file_that_did_not_go_up_is_noticed(page, says, found):
+    page.set_content(f"<form><input type=file></form><div style='position:fixed'><p>{says}</p></div><p>Thank you</p>")
+    assert forms.trouble(page) == (says if found else None)
+
+
 def test_match_prefers_whole_words():
     assert forms.match(["Male", "Female"], "male") == 0
     assert forms.match(["Female", "Male (he)"], "Male") == 1

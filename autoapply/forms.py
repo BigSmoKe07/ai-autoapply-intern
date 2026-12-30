@@ -615,11 +615,16 @@ def press(page, locator):
         raise Refused(f"not an allowed button: {label!r}")
 
 
+NOT_UP = re.compile(r"^(?!.*\bif\b).*(?:failed to upload|upload(?:ing)? (?:has )?failed|error uploading|could ?(?:n.t|not) (?:be )?upload).*$", re.I | re.M)  # "If your file failed to upload, write to us" is only advice
+
+
 def trouble(page):
-    """What the site says in a box over the page when something went wrong, such as a file it did not take. A cookie box is none."""
+    """What the site says when something went wrong: in a box over the page, or anywhere that a file did not go up. A cookie box is none."""
     boxes = page.locator("dialog[open], [role=dialog], [role=alertdialog]").evaluate_all(  # its own size can be 0, with the content fixed over the page
         "els => els.filter(e => e.checkVisibility({visibilityProperty: true, opacityProperty: true})).map(e => e.innerText)")
-    return next((" ".join(t.split())[:200] for t in boxes if re.search(r"cannot|can.t\b|could ?n.t|could not|unable|fail|error|try again|too large", t, re.I) and "cookie" not in t.lower()), None)
+    said = [t for t in boxes if re.search(r"cannot|can.t\b|could ?n.t|could not|unable|fail|error|try again|too large", t, re.I) and "cookie" not in t.lower()]
+    said += NOT_UP.findall(page.evaluate("document.body ? document.body.innerText : ''"))
+    return " ".join(said[0].split())[:200] if said else None
 
 
 SUBMIT = ("submit application", "submit my application", "submit your application", "send application", "send my application", "submit", "send", "apply", "apply now")

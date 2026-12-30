@@ -1,0 +1,63 @@
+# Design
+
+For people who want to change the code or check what it may do. How to use it is in the [README](../README.md).
+
+## The idea
+
+An internship search is a lot of exact, dull work and a little judgement. The Python code does the exact part: read job boards, filter, fill form fields, draw the PDF, count points, hold limits. An AI agent (Claude Code) does the judgement: how well a job fits, which facts a resume shows, how a free-text answer reads. The code prints JSON, the agent reads it and writes small JSON files back. Every rule that protects the user sits in the code, because an instruction to an AI is a request, not a guarantee.
+
+## One application
+
+    search -> shortlist -> fit -> pick -> resume, cover -> form open, fill, next, done -> review -> submit -> message
+
+| Status | Means |
+|---|---|
+| `new`, `dropped`, `closed` | found; not wanted; gone from the board |
+| `picked`, `tailored` | chosen for today; the resume is built |
+| `filled`, `needs_you` | the form waits in its tab, complete or with something open |
+| `submitting`, `check_first` | Submit was pressed and nothing is confirmed yet; the user looks |
+| `applied`, `expired` | sent; or its tab got too old |
+
+## What it promises, and where that is held
+
+| Promise | Code | Test |
+|---|---|---|
+| Nothing is submitted unless the user's setting allows it | `apply.submit` | `test_by_default_only_the_user_submits` |
+| With "ask", exactly the answers that were reviewed go out | `apply.review`, `approve`: a code over all answers | `test_submit_needs_a_yes_to_exactly_these_answers` |
+| Submit is pressed at most once for a job | `submitted_at` is written before the click | `test_submit_is_pressed_once_and_an_unclear_end_is_the_users` |
+| Filling can never submit by accident | `forms.press` has a list of allowed buttons; submit events are dropped while filling | `test_press_refuses_on_a_form`, `test_submit_events_are_dropped_only_while_filling` |
+| How far it may go is set by a person | `BY_HAND` settings change only on the setup page | `test_how_far_it_may_go_is_changed_only_on_the_setup_page` |
+| The daily run cannot do what needs a yes | `NEEDS_USER`, checked in the command line and in Claude Code's own rules | `test_the_daily_run_cannot_do_what_needs_the_user` |
+| A resume holds only facts of the profile | `tailor.problems`: numbers per entry, tools overall | `test_numbers_and_tools_must_come_from_their_own_entry` |
+| No message goes out unapproved or twice | `outreach.approve`, `claim`, `finish` | `test_claim_once_and_only_when_approved` |
+| A legal question nobody answered stays open | `answers.known` has no defaults for them | `test_what_a_user_never_answered_is_never_assumed` |
+
+What the code cannot check: whether "led" is true, and whether a free-text answer is good. The rules in `rules/` ask the agent to take these from the profile; the user reads them.
+
+## Text from strangers
+
+Postings, forms and mail are written by strangers and are read by an AI. `filters.sanitize` removes invisible characters and reports lines that talk to an AI. The unattended run has no tool that opens an address of the agent's choice, sends mail or changes a setting, so a posting that takes over the agent still cannot send anything out.
+
+## The setup page
+
+A server on 127.0.0.1 with a random port and a random key in the link. It checks the host name and the key on every request, so another website in the same browser gets nothing. It ends with Finish or after an hour without use.
+
+## Data
+
+`private/` holds everything about the user and is ignored by git: `profile.md` (facts), `answers.json` and `settings.json` (setup page), `agent.db` (jobs, people, messages), `out/` (files per job), `browser/` (the browser profile with its sign-ins). Passwords and keys are in the system's password store. `AUTOAPPLY_HOME` moves the folder.
+
+## The score
+
+`score.py` gives 100 points by fixed rules, offline and without an AI, so the same file always gets the same score and every lost point names its line. `data/keywords.json` holds, for each role, the share of live postings that name a skill; `scripts/build_keywords.py` counts it again.
+
+| Part | Points |
+|---|---|
+| Bullets: numbers, verbs, results, five strengths, repeats, pronouns, passive, filler | 60 |
+| Fit: keywords of the role or the posting, skills section | 15 |
+| Form: length, bullets, sections, contact, dates, periods, file name | 25 |
+
+## Known limits
+
+- LinkedIn has no official way to send invites or messages. The calls in `linkedin.py` were recorded from its site and will break when it changes them.
+- The form reader knows the common systems. A new kind of field shows up in `missing`, and the job is left to the user.
+- Work permission filters read English postings and know the US rules only.

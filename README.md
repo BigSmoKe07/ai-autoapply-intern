@@ -1,0 +1,112 @@
+# AI AutoApply Intern
+
+Finds internships and co-ops, writes a one-page resume for each, fills the application forms and drafts short messages to people at the company. It runs on your computer in [Claude Code](https://claude.com/claude-code). You decide who presses Submit.
+
+![The setup page, filled in from a resume](docs/setup.png)
+
+## Start
+
+You need git and Claude Code, which needs a paid Claude plan or an API key.
+
+```bash
+git clone https://github.com/BigSmoKe07/ai-autoapply-intern
+cd ai-autoapply-intern
+sh install.sh
+claude
+```
+
+On Windows run `powershell -ExecutionPolicy Bypass -File install.ps1` instead of `sh install.sh`.
+
+In Claude Code type `/setup`. It opens the page above, reads your resume, asks for what the resume leaves out, and builds a better one with its score.
+
+| Then type | to |
+|---|---|
+| `/score resume.pdf` | get a score, the three fixes that gain most and, if you like, a rebuilt resume |
+| `/apply <links>` | get a resume, a cover letter and a filled form for each job you name |
+| `/daily` | find new jobs, pick the ones that fit you best and prepare those |
+| `/send` | record what you submitted and send the messages you approve |
+
+`uv run autoapply schedule on --at 08:30` runs `/daily` every morning. The computer has to be awake then.
+
+## Score a resume
+
+This part needs no AI and no setup, and the file stays on your computer. `uv run autoapply score resume.pdf` prints what to fix first. For [a weak example](examples/weak_resume.txt):
+
+```text
+22 / 100, start with the first fixes below
+
+-13.5  traits: Show each of these in two bullets, by what you did: leadership (0 now), teamwork (1 now), communication (0 now), problem solving (0 now), initiative (0 now).
+-12  numbers: 6 of 6 bullets have no number. Say how many, how much, how often or how fast.
+      Responsible for helping customers with their questions
+      Worked on the website of the shop with our team
+      The stock list was updated by me every week.
+      Helped build a todo app using cutting-edge technology
+-10  verbs: Start each bullet with what you did, in the past tense: Built, Cut, Led. Weak starts are Helped, Worked on, Responsible for.
+      Responsible for helping customers with their questions
+      Worked on the website of the shop with our team
+      The stock list was updated by me every week.
+...
+```
+
+60 points are for the bullets, 15 for keywords and skills, 25 for the form of the page. The keywords of the 16 roles were counted in live postings in December 2026. The score is this tool's own; other checkers count differently.
+
+A resume it builds holds only facts you gave. A number or a tool that is not in your profile is refused. [This example](docs/resume.png) belongs to an invented student.
+
+## Who presses Submit
+
+You choose on the setup page.
+
+| Choice | What happens |
+|---|---|
+| I do (default) | The filled form waits in its tab. You read it and press Submit. |
+| It does, after I approve | You see every answer. After your yes it sends exactly those. A changed answer needs a new yes. |
+| It does, without asking | It sends applications you have not read, in your name, up to your daily limit. |
+
+A legal question you did not answer stays open for you, and so does a CAPTCHA. The tool presses Submit at most once per job.
+
+## What it asks once
+
+Applications ask the same things again and again, so the setup page asks 93 questions in 11 groups: contact, education, work permission, availability, background checks, voluntary questions, pay and consent boxes, your stories, what to look for, messages, and how far the tool may go. 15 are needed. What you skip is left for you on the form.
+
+## Messages to people
+
+| | Default | You can set |
+|---|---|---|
+| Email | at most 80 words | 30 to 150 |
+| LinkedIn message | at most 300 characters | 100 to 600 |
+| Follow-ups | 1, after 7 days | 0 to 2, after 5 to 30 days |
+| A day | 10 emails, 10 on LinkedIn | up to 25 and 15 |
+
+A message says who you are and why you write to this person, and asks one question. The formats are in [rules/outreach.md](rules/outreach.md). Nothing goes out before you said yes to its text. Email goes through the mail account you connect to Claude. Without one you get the text to send yourself.
+
+**LinkedIn messages are off until you turn them on.** LinkedIn has no official way to send them, so this uses the calls its own website makes. LinkedIn's terms forbid that, and it can restrict or close your account.
+
+## Where the jobs come from
+
+- the internship lists on GitHub by [Simplify](https://github.com/SimplifyJobs/Summer2027-Internships) and [vanshb03](https://github.com/vanshb03/Summer2027-Internships)
+- the Greenhouse, Lever, Ashby, SmartRecruiters and Workday boards of the companies on those lists
+- web search by [Firecrawl](https://www.firecrawl.dev), which works without an account. A free key raises the limit: `uv run autoapply key set firecrawl`
+
+## What leaves your computer
+
+Your data is in `private/`, which git ignores. Passwords and keys are in your system's password store. This goes out:
+
+- to Claude: your profile, your answers, the postings and the forms. Voluntary answers such as disability are among them if you give them.
+- to employers: what is in their form. Some sites, Workday among them, save each page before you submit.
+- to web search: role, season, place, company, and your school when it looks for alumni.
+- to your mail service and LinkedIn: the messages you approve.
+
+## What it does not do
+
+- LinkedIn Easy Apply, Handshake and Indeed.
+- Sign in for you. On Workday it makes the account itself; elsewhere you sign in and it fills the rest.
+- Check work permission outside the US.
+- Get everything right. Read what goes out in your name.
+
+It was tried by hand on macOS only. The tests also run on Linux and Windows.
+
+## Change it
+
+[docs/design.md](docs/design.md) says how it works and which code holds which promise. `uv run pytest` and `uv run ruff check` must pass. Never put a real person's data in a test or an issue.
+
+MIT license. Not connected with Anthropic, LinkedIn, Resume Worded or any job site.

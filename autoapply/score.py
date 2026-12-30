@@ -226,11 +226,11 @@ def grade(text, pages=1, name="", role="software", posting=""):
     # Whether people and parsers can read it
     count = len(clean.split())
     add("length", "format", 6, 6 - 4 * (pages - 1) - (2 if count > 750 else 1 if count > 650 or count < 350 else 0) - 2 * (count < 200),
-        f"{pages} page{'s' if pages != 1 else ''}, {count} words. One page with 400 to 650 words is right for an internship.")
+        f"{pages} page{'s' if pages != 1 else ''}, {count} words. One page with 400 to 650 words is right for an internship, but only with real facts: never fill it up.")
     off = [b for b in lines if not 8 <= len(b.split()) <= 34]
     fat = [e["head"] for _, e in jobs if len(e["bullets"]) > 6]
     add("bullets", "format", 5, 5 - 0.5 * len(off) - len(fat) - (2 if len(lines) > 24 or len(lines) < 8 else 1 if len(lines) > 20 or len(lines) < 12 else 0),
-        f"{len(lines)} bullets. Aim for 12 to 20 in all, at most 6 for one job, one or two lines each.", off + fat)
+        f"{len(lines)} bullets. Aim for 12 to 20 in all, when there are that many facts, at most 6 for one job, one or two lines each.", off + fat)
     need = [x for x, ok in (("Education", "education" in kinds), ("Experience or Projects", kinds & {"experience", "projects"}), ("Skills", "skills" in kinds)) if not ok]
     add("sections", "format", 4, 4 - 1.5 * len(need) - ("summary" in kinds), "; ".join(filter(None, ["No section named " + ", ".join(need) if need else "", "Drop the summary; a student's page needs the room" if "summary" in kinds else ""])) + ".")
     top = "\n".join(doc["head"])

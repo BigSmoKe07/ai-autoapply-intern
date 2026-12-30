@@ -27,7 +27,7 @@ These took one real student resume from 80 to 93 on Resume Worded in December 20
 - What was done, how, and what changed, with its number: how many, how much, how often, how fast. Before and after beats a percentage alone.
 - Starts with a strong verb in the past tense, also for work that goes on. Use a verb at most twice on the page.
 - Not: Helped, Assisted, Worked on, Responsible for, Participated in.
-- One or two lines, 8 to 34 words. Join a fact that is too short with another one of the same entry. Never pad it with details the profile does not have.
+- One or two lines, 8 to 34 words. Join a fact that is too short with another one of the same entry. Never pad it, and never split one to have more: fewer bullets are right when the facts run out.
 - No I, my, we, our or their. No passive: "Cut load time", not "Load time was cut".
 - No filler: successfully, various, passionate, results-driven, cutting-edge. No mixed US and UK spelling.
 
@@ -48,6 +48,7 @@ Show them by what was done. Never name them.
 - A bullet uses only the facts of its own entry in the profile. The code checks every number, tool and name, so write them as the profile does. It cannot check roles: write "led" or "alone" only when the profile says so.
 - Use the posting's own word for a skill when the profile shows it. Leave out a skill the user does not have, also when the score asks for it.
 - A missing number is a question for the user, never a guess.
+- Last, read each bullet against its entry, word by word, also one you take from an earlier resume. A place, a reason, an audience or a topic that is not there goes out: "60 students used it" does not make "60 students on campus", and "presented it to the class" does not make "covering the search and the map".
 - A number stays with what it counts. "Held office hours for a course of 30" does not make "graded homework for 30 students".
 
 ## The file you write

@@ -122,8 +122,38 @@ def test_legal_and_personal_questions_take_only_the_users_own_answer():
     for label in ("Why us?", "How would you find a race condition?", "Can you attend orientation on June 1?", "What is your major?", "School", "Do you have any AWS certifications?", "Can you work in our office three days a week?", "Are you 100% confident in Python?"):
         assert not answers.protected(q(label), st), label
     assert ask("How would you find a race condition?") is None and ask("Can you attend orientation on June 1?", orientation="Bisexual") is None
-    asked = {q["id"] for g in paths.data("questions.json") for q in g["questions"]}
-    assert answers._OWN <= asked and {i for _, ids in answers._TOPICS for i in ids} <= asked
+    assert answers.protected(q("Why Visa?"), st) and not answers.protected(q("Why Visa?"), st, "Visa")
+    assert answers.protected(q("Please choose one", "US citizen", "Permanent resident"), st) and answers.protected(q("Please choose one", "Male", "Female"), st)
+    vouch = q("Do you certify that all of this is true?", *YN)
+    assert answers.protected(vouch, st) and not answers.protected(vouch, {**st, "terms_boxes": True})
+
+
+def test_a_saved_yes_answers_no_other_question():
+    for label in ("When are you able to join Acme? (12 week minimum)", "Please include the university you are currently enrolled in.", "Please provide your home address. We use it for relocation assistance.",
+                  "What is your availability for Summer 2027? This is a full-time internship at 40 hours per week.", "What are you studying, and how did you choose that major?", "Which high school did you attend?",
+                  "Please provide one reference: name, email address, phone number", "Emergency contact phone number", "Where will you be located during the internship (city, state)?"):
+        assert ask(label) is None, label
+    for label in ("Our office is in Austin. Do you have housing in the area?", "Are you within a commutable distance from the office location?", "Are you able to work in our London office 3 days a week?",
+                  "Are you available for a 12-week internship in Fall 2027?", "Do you know any former employee of Acme?", "Have you previously applied to work at Acme?", "Have you worked for another bank other than Acme?"):
+        assert ask(label, YN) is None, label
+    assert ask("Are you willing to work onsite?", YN) == "Yes" and ask("Are you willing to work onsite?", YN, job={**JOB, "location": "Toronto, Canada"}) is None
+
+
+@pytest.mark.parametrize("dates, fits", [("June 7th to August 20th, 2027", True), ("6/7/2027 - 8/27/2027", True), ("June through mid-August", True), ("June 15 - December 16", False), ("May 24 to August 6", False), ("8/30", False), ("24/7", True), ("the marketing team", True)])
+def test_a_yes_counts_only_inside_the_saved_dates(dates, fits):  # June 1 to August 27
+    label = f"Can you work the full internship on site ({dates})?"
+    assert ask(label, YN) == ("Yes" if fits else None)
+    assert ask(label, YN, end="") == ("Yes" if dates in ("24/7", "the marketing team") else None)
+
+
+def test_dates_addresses_and_sources_as_the_form_wants_them():
+    assert ask("What is your expected graduation date (MM/YYYY)?") == "05/2029" and ask("Start date (MM/DD/YYYY)") == "06/01/2027"
+    assert ask("What dates are you available to start and finish your internship?") == "June 1, 2027 to August 27, 2027"
+    assert ask("Preferred start date", ["May 10, 2027 - July 30, 2027", "June 14, 2027 - September 3, 2027"]) is None and ask("Preferred start date", ["May 17, 2027", "June 14, 2027"]) == "June 14, 2027"
+    assert ask("What is your full address (including city and zip code)?") == "12 Lake Road, Lakeside, Ohio 43440" and ask("What is your full address?", zip="") is None
+    assert ask("City", kind="combobox") == "Lakeside, OH" and ask("City", kind="combobox", state="Ontario") == "Lakeside, Ontario" and ask("City") == "Lakeside"
+    assert ask("How did you hear about us?", ["University Job Board (e.g. Handshake)", "Employee", "Other"]) == "Other"
+    assert ask("What degree and field of study are you pursuing?") == "Bachelor of Science in Computer Science"
 
 
 def test_no_never_picks_an_option_that_only_holds_the_word():
@@ -175,7 +205,7 @@ def test_the_bank_and_the_rules_use_the_same_names():
     ids = [q["id"] for q in bank]
     assert len(ids) == len(set(ids))
     assert {q["id"] for q in bank if q.get("to") == "settings"} == set(settings.defaults())
-    made = {"", "phone_type", "work_whole", "worked_here", "place_time", "completed_level", "degree_major", "start_end", "hear", "lgbtq", "signature",
+    made = {"", "address", "phone_type", "worked_here", "place_time", "completed_level", "degree_major", "start_end", "hear", "lgbtq", "signature",
             "full_name", "city_state", "current_company", "current_title"}  # put together from other answers
     asked = {q["id"] for q in bank if q.get("to") != "settings"}
     assert {i for i, _, _ in answers.RULES} - made - {"level"} <= asked

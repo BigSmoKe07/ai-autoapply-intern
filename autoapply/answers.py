@@ -5,7 +5,7 @@ or whose options do not clearly hold the answer, is left open for the AI or the 
 import re
 from datetime import date
 
-from autoapply import legal, paths
+from autoapply import filters, legal, paths
 from autoapply.legal import norm
 
 DECLINE = "Decline to answer"
@@ -35,6 +35,11 @@ _VOUCH = re.compile(r"\b(?:i|you|we) (?:hereby |do |also )?(?:agree|consent|ackn
 
 # Asks for more than a known answer: "If yes, which visa?"
 _DETAIL = re.compile(r"^if\b|if (yes|so|you (answered|selected|chose))|(please|kindly) (explain|describe|elaborate|specify(?! the gpa)|provide (more|additional|details))|(which|what) (type|kind) of (visa|sponsor)")
+# a text box that asks this wants words, never a bare Yes
+_OPEN = re.compile(r"\b(?:what|when|which|where|why|how)\b|\b(?:please|kindly) (?:include|list|provide|describe|share|enter|give|tell|explain|specify|state)\b")
+_DATE = re.compile(r"\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May(?! (?:we|you|I|be|the|this|not)\b)|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\b"
+                   r"\.?(?: (\d{1,2})(?:st|nd|rd|th)?\b)?|\b(\d{1,2})/(\d{1,2})\b")
+_NOT_HEARD = re.compile(r"universit|college|(?<!non-)campus|school|handshake|alumni|career (?:fair|cent)", re.I)  # no job comes from there
 _CHOICES = ("radio", "select", "buttons", "checkbox", "listbox", "combobox", "prompt", "select2")
 
 # First match wins, so the narrow ones come first. (question id, the label holds this, but not this). Legal questions are in legal.py.
@@ -42,14 +47,15 @@ RULES = [(i, re.compile(a), re.compile(b) if b else None) for i, a, b in (
     ("sms", r"\bsms\b|text messag|whatsapp", None),
     ("marketing", r"talent (community|network|pool)|newsletter|marketing (email|commun)|job alerts|(future|other) (job )?(opportunities|openings).*(contact|email|notif|consider)", None),
     ("phone_type", r"phone (device )?type|type of phone|device type", None),
+    ("", r"emergency contact|\breferences?\b|relationship to you|\b(supervisor|manager|professor|parent|guardian|recommender|referrer)('?s)? (full )?(name|e-?mail|phone|title|address|contact)", None),
     ("", r"phone extension|extension$|country (phone )?code|alternat\w+ (e-?mail|phone)|secondary (e-?mail|phone)|address line ?[23]", None),
     ("worked_here", r"(previously|ever|currently|formerly|past).{0,45}\b(work(ed)? (at|for|with|in)|been employed|employed (at|by|with)|an? employee)|\b(work(ed)?|employed) .{0,60}(before|previously|in the past)\b|former (employee|intern)|^have you (worked|interned|been employed) (at|for|with|by)\b",
-     r"visa|sponsor|authori|relevant|experience|interview|competitor|government"),
+     r"visa|sponsor|authori|relevant|experience|interview|competitor|government|\bappl(y|ied)\b|\bknow\b|other than|another"),
     ("transport", r"reliable (means of )?transport", None),
     ("travel", r"(willing|able|open|comfortable).{0,12} travel", None),
     ("place_time", r"(on-?\s?site|in[- ]person|in (the|our|an) .{0,40}office|in office|office).*(duration|entire|full summer|weeks)|(duration|entire).*(on-?\s?site|in[- ]person|office)", r"which|select|preferred|preference"),
     ("onsite", r"on-?\s?site|in[- ]person|in[- ]office|(from|in|at) (the|our|an) .{0,40}office|office .{0,30}(days|x) ?(a|per|/)? ?week|(days|x) ?(a|per|/) ?week.{0,60}office|office (location|setting)|hybrid|commute|work location",
-     r"which|select|prefer|remote or|describe|accommodat"),
+     r"which|select|prefer|remote or|describe|accommodat|have .{0,20}housing|commutable|commuting distance|\blocal to\b"),
     ("relocate_cost", r"relocat.*(own (expense|cost)|without (relocation )?assistance)|(own (expense|cost)|without (relocation )?assistance).*relocat|\b(not|no|without)\b[^.?]*relocation (assistance|support|stipend|package)|own housing", None),
     ("relocate", r"relocat", r"which|select|please indicate|assistance\?"),
     ("full_term", r"(entire|full|whole|complete).{0,25}(duration|term|summer|internship|program)|(10|11|12|13|14|16)[- ]week", r"full[- ]time (position|role|job|offer|employment|opportunit)|graduat|previously|experience|completed"),
@@ -58,19 +64,19 @@ RULES = [(i, re.compile(a), re.compile(b) if b else None) for i, a, b in (
     ("returning", r"(return|returning|go(ing)? back|back) (to|at) (an? |your )?(\w+ ){0,5}(school|university|college|program|studies|degree)|continu\w+ your (studies|education|degree)", None),
     ("enrolled", r"(currently|presently|actively).{0,20}(enrolled|a student|pursuing|attending)", r"what|which|highest|list|graduat|master|ph\.?d|bachelor|major"),
     ("completed_level", r"highest.*(completed|received|attained|obtained|earned|achieved)", r"currently (enrolled|pursuing)|in progress"),
-    ("level", r"(highest|level).*(education|degree|schooling)|degree (type|level)|(education|degree) level|^degree$|type of degree|(what|which|current) degree\b", r"\band major|major\b"),
+    ("level", r"(highest|level).*(education|degree|schooling)|degree (type|level)|(education|degree) level|^degree$|type of degree|(what|which|current) degree\b", r"\band major|major\b|field of study"),
     ("standing", r"class standing|year (in|of) (school|college|university|study)|academic (year|standing|level)|current year of", None),
     ("gpa_scale", r"(gpa|grade point).*scale|scale.*(gpa|grade point)", None),
     ("gpa", r"\bgpa\b|grade point average", None),
-    ("degree_major", r"degree.*\bmajor|\bmajor.*degree", r"pursuing a degree in"),
-    ("major", r"^(your )?(major|discipline|field of study|area of study|course of study|concentration)|(what|which) (is your )?(\w+ )?(major|field of study)|(major|field of study)$", r"^(are|is|do) |equivalent"),
+    ("degree_major", r"degree.*(\bmajor|field of study)|\bmajor.*degree", r"pursuing a degree in"),
+    ("major", r"^(your )?(major|discipline|field of study|area of study|course of study|concentration)|(what|which) (is your )?(\w+ )?(major|field of study)|(major|field of study)$", r"^(are|is|do) |equivalent|\b(how|why)\b"),
     ("grad", r"(graduation|graduate|graduating|completion) ?(date|month|year)?|end date (month|year)", r"after (you )?graduat|post[- ]graduat|new grad|graduate (program|school|student|degree)|undergraduate|bachelor|class of"),
     ("school_start", r"^start date (month|year)$", None),
-    ("school", r"^(your )?(current )?(school|university|college|institution)( name)?$|(what|which|name of).{0,20}(school|university|college)|select a (school|university)|university or college|college or university", r"degree|major|year|club|career fair|event"),
-    ("start_end", r"start and end date|(dates|availability).*(from|start).*(to|end)", None),
+    ("school", r"^(your )?(current )?(school|university|college|institution)( name)?$|(what|which|name of).{0,20}(school|university|college)|select a (school|university)|university or college|college or university", r"degree|major|year|club|career fair|event|high school"),
+    ("start_end", r"start( date)?( and | to | ?/ ?)(\w+ )?(end|finish)|(dates|availability).*(from|start).*(to|end)", None),
     ("start", r"(earliest|available|desired|potential|possible|anticipated|expected|preferred).{0,40}(start|begin|availab)|when (can|could|would|are) you.{0,30}(start|begin|available)|^start date$|available (to|for) start|availab\w+ (to start|date)|want to start", r"immediately|full[- ]time"),
     ("end", r"(latest|expected|available).{0,20}end date|^end date$|available until", None),
-    ("salary", r"salary|compensation|pay (rate|expect|range)|(hourly|desired) (rate|pay)", None),
+    ("salary", r"salary|compensation|pay (rate|expect|range)|(hourly|desired) (rate|pay)", r"^(are|is|do|does|can|will) "),
     ("interview_language", r"language.*(interview|coding (test|challenge|assessment))|(interview|coding (test|challenge)).*language", None),
     ("hear", r"how did you.{0,25}(hear|learn|find|discover|come across)|where did you.{0,20}(hear|learn|find|see)|heard? about (us|this|the)|^(referral |application |job )?source$", None),
     ("hispanic", r"hispanic|latin[oax]", r"\brace\b|racial|ethnicity\b.*select|black|white|asian"),
@@ -92,9 +98,10 @@ RULES = [(i, re.compile(a), re.compile(b) if b else None) for i, a, b in (
     ("linkedin", r"linked ?in", r"how|where|source"),
     ("github", r"^(your )?git ?hub|git ?hub (url|link|profile|username)", r"portfolio|project|repositor|contribution"),
     ("website", r"^(your |personal |other )*(website|portfolio|web site|personal site)|portfolio (url|link|site|website)|personal (site|website|url)", r"provided your"),
+    ("address", r"(full|complete) (\w+ )?address|\baddress\b.{0,40}\b(city|zip)\b|(what is|provide) your (\w+ ){0,3}address", r"e-?mail|web"),
     ("zip", r"\bzip\b|postal", None),
     ("street", r"^(your |home |mailing |street |current |permanent )*(address|street)( line ?1?)?( 1)?$|street address", None),
-    ("city_state", r"^(current |your |home |candidate )*location( \(city\))?$|where are you (currently |presently )?(based|located|living)|current(ly)? (location|city and state|residence|reside)|city and state|city, state|where do you (currently )?(live|reside)|what is your (current )?location", r"^(do|are|will|is) |select\.\.\."),
+    ("city_state", r"^(current |your |home |candidate )*location( \(city\))?$|where are you (currently |presently )?(based|located|living)|current(ly)? (location|city and state|residence|reside)|city and state|city, state|where do you (currently )?(live|reside)|what is your (current )?location", r"^(do|are|will|is) |select\.\.\.|\bduring\b|will be"),
     ("current_company", r"^(your )?current (company|employer|organi[sz]ation)( name)?$", None),
     ("current_title", r"^(your )?current (job )?(title|position|role)$", None),
     ("city", r"^(current |your |home )*(city|town)\b|city (of residence|where you)", r"birth"),
@@ -105,7 +112,7 @@ RULES = [(i, re.compile(a), re.compile(b) if b else None) for i, a, b in (
 
 def rule(label):
     """The id of the known question this label asks, or None."""
-    t = norm(re.sub(r" \(\d+\)$", "", label))
+    t = norm(re.sub(r" \(\d+\)$| \(?\bMM/(?:DD/)?YYYY\b\)?", "", label, flags=re.I))
     if not t or _DETAIL.search(t):
         return None
     return next((i for i, a, b in RULES if a.search(t) and not (b and b.search(t))), None) or None
@@ -185,6 +192,9 @@ def _day(iso, style):
 def _style(field):
     if field["kind"] == "date":
         return "/".join({"Month": "MM", "Day": "DD", "Year": "YYYY"}[o] for o in field["options"])
+    asked = re.search(r"\bMM/(?:DD/)?YYYY\b", field["key"].upper())
+    if asked and not field["options"]:
+        return asked.group()
     return field["options"][0] if field["kind"] == "text" and field["options"] else ""
 
 
@@ -198,6 +208,16 @@ def _completed(profile):
     """The level of the highest degree already finished."""
     done = {level_of(x["degree"]) for x in profile["education"] if not x["dates"].startswith("Expected")}
     return next((level for level in ("phd", "master", "bachelor", "associate") if level in done), "school")
+
+
+def _fits(text, a):
+    """Every date the text names lies between the saved start and end."""
+    named = [([x[:3] for x in MONTHS].index(name[:3]) + 1, int(d or 0)) if name else (int(m), int(n)) for name, d, m, n in _DATE.findall(text)]
+    named = [(m, d) for m, d in named if 0 < m < 13 and d < 32]  # not "24/7"
+    if not named or not (a.get("start") and a.get("end")):
+        return not named
+    (first, day), (last, until) = (map(int, f"{a[k]}-1".split("-")[1:3]) for k in ("start", "end"))
+    return all((m - first) % 12 < (last - first) % 12 + (d <= until) and not (m == first and 0 < d < day) for m, d in named)
 
 
 def _yes_all(*values):
@@ -220,6 +240,8 @@ def _answer(i, field, a, st, profile, job):
     if i == "city_state":
         city = ", ".join(filter(None, (get("city"), get("state"))))
         return (city, get("city")) if city and options else city or None
+    if i == "city" and field["kind"] == "combobox" and get("city") and get("state"):  # it suggests cities, and many share a name
+        return f"{a['city']}, {filters.STATE.get(a['state'].casefold(), a['state'])}"
     if i == "country" and get("country") == "United States":
         return ("United States", "United States of America", "USA", "US")
     if i in ("level", "completed_level"):
@@ -243,8 +265,15 @@ def _answer(i, field, a, st, profile, job):
         return _day(a[i], _style(field)) if get(i) else None
     if i == "start_end":
         return f"{_day(a['start'], '')} to {_day(a['end'], '')}" if get("start") and get("end") else None
+    if i == "address":
+        parts = [get(k) for k in ("street", "city", "state", "zip")]
+        return "{}, {}, {} {}".format(*parts) if all(parts) and not options else None
     if i in ("gpa", "hours") and options:
         return None  # fit_number does these
+    if i in ("full_term", "place_time", "onsite", "relocate") and (not _fits(field["key"], a) or filters.other_term(field["key"], " ".join(st["terms"]))):
+        return None  # other dates than the user gave
+    if i in ("place_time", "onsite", "relocate") and (filters.outside(t, st["where"]) or filters.elsewhere((job or {}).get("location") or "", st["where"])):
+        return None  # asked about moving, not about moving abroad
     if i == "place_time":
         return _yes_all(get("full_term"), get("onsite"), get("relocate"))
     if i == "onsite":
@@ -266,7 +295,7 @@ def _answer(i, field, a, st, profile, job):
             return None
         here = job["company"].casefold()
         mine = {re.sub(r"\s*\(.*", "", x["org"]).casefold() for x in profile["experience"] + profile["volunteering"]}
-        return "Yes" if here in mine else None if any(re.search(rf"(?<!\w){re.escape(min(m, here, key=len))}(?!\w)", max(m, here, key=len)) for m in mine) else "No"
+        return "Yes" if here in mine else None if any(m in t or re.search(rf"(?<!\w){re.escape(min(m, here, key=len))}(?!\w)", max(m, here, key=len)) for m in mine) else "No"
     if i in ("current_company", "current_title"):
         now = next((x for x in profile["experience"] if x["dates"].endswith("Present")), None) if profile else None
         return now and now["org" if i == "current_company" else "title"]
@@ -321,7 +350,8 @@ def known(fields, job=None, answers=None, settings=None, profile=None):
         else:
             got = _answer(i, f, a, st, profile, job)
             tries = got if isinstance(got, tuple) else (got,)
-            value = next((v for v in (fit(options, t) if ranges else t for t in tries if t) if v), None)
-        if value:
+            can = [o for o in options if not (i == "hear" and _NOT_HEARD.search(o) or i in ("start", "end") and not _fits(o, a))]
+            value = next((v for v in (t if not ranges else fit(can, t) if can else None for t in tries if t) if v), None)
+        if value and (ranges or value not in ("Yes", "No") or not _OPEN.search(norm(f["key"]))):
             out[f["key"]] = {"value": value, "from": i}
     return out

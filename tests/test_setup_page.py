@@ -90,7 +90,7 @@ def test_every_question_is_well_formed():
         if q.get("to") == "settings":
             assert q["id"] in settings.defaults(), q["id"]
     # rules that build their answer from several questions, the profile or the job
-    built = {"", "city_state", "completed_level", "current_company", "current_title", "degree_major", "full_name", "hear", "lgbtq", "phone_type", "place_time", "start_end", "work_whole", "worked_here"}
+    built = {"", "address", "city_state", "completed_level", "current_company", "current_title", "degree_major", "full_name", "hear", "lgbtq", "phone_type", "place_time", "start_end", "worked_here"}
     assert {i for i, _, _ in answers.RULES} - set(ids) == built
 
 

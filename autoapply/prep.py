@@ -21,4 +21,5 @@ def pack(conn, id):
             "asked_and_shown": sorted(named & shown), "asked_not_shown": sorted(named - shown),
             "dates": [{**{k: x[k] for k in ("kind", "due", "what", "said")}, "when": deadlines.when(x["due"], now)} for x in deadlines.waiting(conn) if x["posting_id"] == id],
             "wrote_to": [dict(x) for x in conn.execute("SELECT DISTINCT c.name, c.role, c.replied FROM messages m JOIN contacts c ON c.id=m.contact_id WHERE m.posting_id=? AND m.status='sent'", (id,))],
+            **({} if r["submitted_at"] else {"note": "the user pressed Submit themself; what they changed right before it may not show here"}),
             "missing": [k for k, v in (("the posting's text", r["description"]), ("the letter", letter.exists()), ("the answers", said)) if not v]}

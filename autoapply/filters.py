@@ -1,0 +1,163 @@
+"""Which postings can be this user's at all: season, work status, degree level, country. Also cleans posting text, which is written by strangers."""
+import html
+import re
+
+_COOP = r"co-?op(?:erative)?s?"
+_INTERN = re.compile(rf"\b(?:interns?|internships?|{_COOP})\b", re.I)
+_COOP = re.compile(rf"\b{_COOP}\b", re.I)
+# not preceded by $ , . or digits (amounts) and not followed by a digit
+_YEAR = re.compile(r"(?<![\$\d,.])20\d\d(?!\d)")
+_SHORT_RANGE = re.compile(r"(?<![\$\d,.])20\d\d\s?[-\u2013]\s?(\d\d)(?!\d)")
+_SEASON = re.compile(r"\b(summer|fall|autumn|spring|winter)\b", re.I)
+
+_SPONSOR = r"(?:provide |offer )?(?:visa )?sponsor"
+_PERSONS = re.compile(r"\bus persons? only|must be (?:an? )?us persons?", re.I)
+_CLEARANCE = re.compile("|".join([
+    r"(?:active|current) security clearance (?:is )?required",
+    r"\brequires (?:an? )?(?:active |current )?security clearance",
+    r"must (?:have|hold|possess|obtain) (?:an? )?(?:active )?security clearance",
+]), re.I)
+_NO_SPONSOR = re.compile("|".join([
+    r"(?:(?:do|does|will|would|can) not|cannot|can't|won't|don't|doesn't|wouldn't) (?:currently )?(?:be able to )?" + _SPONSOR,
+    r"(?:unable|not able) to " + _SPONSOR,
+    r"no (?:visa )?sponsorship", r"sponsorship is (?:not available|unavailable)",
+    r"not eligible for (?:visa )?sponsorship", r"sponsorship will not be provided",
+    r"will not be provided\b[^.]{0,40}\bsponsorship",
+]), re.I)
+_FLAG = re.compile(
+    r"without (?:visa )?sponsorship|requires? (?:visa )?sponsorship|authorized to work in the (?:u\.?s\b|united states)|\bexport control|\bitar\b|security clearance",
+    re.I)
+
+# sentence-level rules; "U.S." becomes "US" first so its dots don't split sentences
+_US_DOTS = re.compile(r"\bu\.s\.(?:a\.)?|\bu\.s\b", re.I)
+# OPT upper-case only ("opt out" is a verb); F-1 with hyphen only ("F1 score")
+_CPT_WORD = re.compile(r"\bOPT\b|\b[Ff]-1\b")
+_SENTENCE = re.compile(r"[.;!?\n]")
+_CLAUSE = re.compile(r"\b(?:but|however|although|though|whereas)\b", re.I)  # "no H-1B, but CPT is welcome"
+_CPT = re.compile(r"\bcpt\b", re.I)
+_NEG = re.compile(r"\b(?:no|not|never|nor|cannot|unable|no longer|ineligible|not eligible)\b|n't\b", re.I)
+_NOT_NEEDED = re.compile(r"\bno (?:visa )?sponsorship (?:is )?(?:needed|required)\b"
+                         r"|\b(?:not|n't) (?:need|require) (?:visa )?sponsorship\b", re.I)
+_POS = re.compile(r"\b(?:welcome[ds]?|eligible|accept(?:ed|s|ing)?|encourag(?:ed|es?)|may apply"
+                  r"|support(?:ed|s|ing)?|sponsor(?:ed|s|ing)?|open to)\b", re.I)
+# bare "citizens" counts only next to a country ("tools for citizens" is not a requirement)
+_COUNTRY = r"(?:(?-i:US)|united states|american)"
+_CITIZEN = re.compile(r"\bcitizenship\b|\bpermanent residen(?:ts?|cy|ce)\b|\bgreen card|\bonly citizens\b|\bcitizens only\b"
+                      rf"|\b{_COUNTRY}(?: [\w-]+){{0,2}}? citizens?\b|\bcitizens?(?: [\w-]+){{0,2}}? {_COUNTRY}\b", re.I)
+_NOT_CITIZEN = re.compile(r"citizenship and immigration services|global citizens?", re.I)  # E-Verify boilerplate
+_MUST = re.compile(r"\b(?:must|required|requires?|requirement|only|need to|has to)\b", re.I)
+_OR_AUTH = re.compile(r"\bor\b[^.]{0,30}?\bauthoriz", re.I)
+_NOT_REQ = re.compile(r"\b(?:not|no)\b(?: [\w-]+){0,3}? (?:required|requirement|necessary|needed)\b", re.I)
+_EEO = re.compile(r"\bwithout regard\b|\bregardless of\b|\bdiscriminat|\bon the basis of\b|\bprotected\b", re.I)
+
+_INJECTION = re.compile(
+    r"ignore (all |any )?(previous|prior|above) instructions|you are (an? )?(ai\b|assistant|language model)|system prompt|disregard",
+    re.I)
+_INVISIBLE = re.compile("[\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\U000e0000-\U000e007f]")
+_BLOCK_TAG = re.compile(r"</?(?:p|br|div|li|ul|ol|h[1-6]|tr)\b[^>]*>", re.I)
+_TAG = re.compile(r"</?[a-zA-Z!][^>]*>")
+
+
+def _years(text):
+    # "2026-27" counts as 2026 and 2027
+    return set(_YEAR.findall(text)) | {"20" + yy for yy in _SHORT_RANGE.findall(text)}
+
+
+def season(title, text, terms):
+    """Is this one of the wanted seasons, such as "Summer 2027"? yes, no or maybe. "no" comes from the title only."""
+    if not _INTERN.search(title):
+        return "no"
+    wanted = [t.lower().split() for t in terms]
+    years, seasons = _years(title), {s.lower().replace("autumn", "fall") for s in _SEASON.findall(title)}
+    if years and not years & {y for _, y in wanted} or seasons and not seasons & {s for s, _ in wanted}:
+        return "no"
+    if years and seasons and not any(s in seasons and y in years for s, y in wanted):
+        return "no"
+    blob = f"{title} {text}".lower().replace("autumn", "fall")
+    return "yes" if years and years <= {y for _, y in wanted} or any(re.search(rf"{s}(?: (?:intern\w*|term|semester))?[\s,-]+(?:of )?{y}", blob) for s, y in wanted) else "maybe"
+
+
+def _citizens_only(sentence, status):
+    """The sentence asks for a citizenship or a green card this user does not have."""
+    if not (_CITIZEN.search(_NOT_CITIZEN.sub("", sentence)) and _MUST.search(sentence)) or _NOT_REQ.search(sentence) or _EEO.search(sentence):
+        return False
+    return status != "resident" or not re.search(r"permanent residen|green card|\bpersons?\b", sentence, re.I)
+
+
+def visa(text, status):
+    """ok, flag (read it) or blocked, for this work status: citizen, resident, student (F-1 or J-1), sponsor, or "" for no filter."""
+    text = _CPT_WORD.sub("cpt", _US_DOTS.sub("US", text.replace(chr(0x2019), "'")))
+    flat = " ".join(text.split())
+    if status in ("", "citizen"):
+        return "flag" if _CLEARANCE.search(flat) else "ok"
+    cpt_ok = cpt = authorized = False
+    for s in _SENTENCE.split(text):
+        s = " ".join(s.split())
+        if _citizens_only(s, status):
+            if not _OR_AUTH.search(s):  # "citizens or those authorized to work" is not citizens-only
+                return "blocked"
+            authorized = True
+        for c in _CLAUSE.split(s) if status == "student" else ():
+            if not _CPT.search(c):
+                continue
+            cpt = True
+            if _NOT_NEEDED.search(c) or not _NEG.search(c) and _POS.search(c):
+                cpt_ok = True
+            elif _NEG.search(c):
+                return "blocked"
+    if _CLEARANCE.search(flat) or status != "resident" and _PERSONS.search(flat):
+        return "blocked"
+    if status != "resident" and _NO_SPONSOR.search(flat):
+        # a student on CPT or OPT needs no sponsor for an internship: only a refusal of CPT rules it out
+        return "blocked" if status == "sponsor" or cpt and not cpt_ok else "flag"
+    return "flag" if cpt or authorized or _FLAG.search(flat) else "ok"
+
+
+_PHD = r"\bph\.?\s?d\b|\bdoctoral\b"
+_GRAD = r"\b(?:ms|m\.s|msc|master'?s?|graduate|grad)\b|" + _PHD
+_UNDER = r"\b(?:bs|b\.s|bsc|ba|bachelor'?s?|undergrad\w*|sophomore|freshman|junior year)\b"
+
+
+def wrong_level(title, level):
+    """The title asks for another degree level than the user's: a PhD-only internship for a bachelor's student."""
+    phd, grad, under = (re.search(p, title, re.I) for p in (_PHD, _GRAD, _UNDER))
+    if re.search(r"\bhigh school\b", title, re.I) or re.search(r"\bmba\b", title, re.I):
+        return True
+    if level in ("bachelor", "associate"):
+        return bool(grad) and not under
+    if level == "master":
+        return bool(under and not grad) or bool(phd) and not re.search(r"\b(?:ms|m\.s|msc|master'?s?)\b", title, re.I) and not under
+    return level == "phd" and bool(under) and not grad
+
+
+_ABROAD = re.compile(r"\b(canada|ontario|toronto|vancouver|montreal|quebec|british columbia|alberta|united kingdom|uk|england|scotland|london|ireland|dublin|germany|berlin|munich|france|paris"
+                     r"|spain|italy|netherlands|amsterdam|switzerland|zurich|sweden|norway|denmark|finland|poland|romania|india|bangalore|bengaluru|hyderabad|singapore|japan|tokyo|china|shanghai"
+                     r"|beijing|hong kong|taiwan|korea|seoul|australia|sydney|new zealand|israel|tel aviv|brazil|mexico|costa rica|argentina|uae|dubai|philippines|vietnam|thailand|malaysia)\b", re.I)
+_HOME = re.compile(r"\b(?:usa?|u\.s\.a?\.?|united states)(?!\w)|,\s*(?:A[LKZR]|C[AOT]|D[CE]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY])\b")
+
+
+def elsewhere(location, where):
+    """The posting names places, and none of them is in the user's country."""
+    if not location.strip():
+        return False
+    if where.casefold() in ("united states", "usa", "us"):
+        return bool(_ABROAD.search(location)) and not _HOME.search(location)
+    return where.casefold() not in location.casefold() and not re.search(r"\bremote\b", location, re.I)
+
+
+def sanitize(text):
+    """(plain text, warnings). A posting is data: a line that talks to an AI is reported, never followed."""
+    # unescape first: Greenhouse sometimes ships HTML entity-escaped (&lt;p&gt;)
+    text, n = _INVISIBLE.subn("", html.unescape(text))
+    text = _TAG.sub("", _BLOCK_TAG.sub("\n", text))
+    warnings = [f"possible prompt injection: {line.strip()[:120]}"
+                for line in text.splitlines() if _INJECTION.search(line)]
+    if n:
+        warnings.append("invisible characters removed")
+    return text, warnings
+
+
+def dedup_key(company, title, location):
+    title = _YEAR.sub(" ", _SEASON.sub(" ", title.lower()))
+    title = re.sub(r"[^a-z0-9]+", " ", title).strip()
+    return f"{company.lower()}|{title}|{location.lower().split(',')[0].strip()}"

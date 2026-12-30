@@ -207,10 +207,11 @@ def test_missing_names_required_questions_the_filler_cannot_answer(browser, html
 def test_lists_and_choices_drawn_without_form_elements_are_filled(page):
     page.set_content("""<span id=l>Gender</span><div role=combobox aria-haspopup=listbox aria-labelledby="l c" id=c onclick="o.hidden=false"><p>Select an option</p></div>
       <ul id=o role=listbox hidden><li role=option onclick="c.innerText=innerText;o.hidden=true">Male</li><li role=option onclick="c.innerText=innerText;o.hidden=true">Choose not to disclose</li></ul>
-      <p>Check Yes or No.</p><div role=radiogroup><div role=radio onclick="setAttribute('aria-checked','true')">Yes - I consent to text messages</div><div role=radio onclick="setAttribute('aria-checked','true')">No - I do not consent to text messages</div></div>""")
-    assert [(q["key"], q["kind"], q["value"]) for q in forms.read(page)] == [("Gender", "listbox", ""), ("Yes - I consent to text messages", "buttons", "")]
-    forms.fill(page, {"Gender": "Choose not to disclose", "Yes - I consent to text messages": "No"})
-    assert [q["value"] for q in forms.read(page)] == ["Choose not to disclose", "No - I do not consent to text messages"]
+      <section><p>Are you authorized to work?</p><i>Not with an F-1 visa.</i><div><div role=radiogroup><div role=radio onclick="setAttribute('aria-checked','true')">Yes</div><div role=radio onclick="setAttribute('aria-checked','true')">No</div></div></div></section>""")
+    ask = "Are you authorized to work? Not with an F-1 visa."  # never just "Yes": then nobody sees that it is a legal question
+    assert [(q["key"], q["kind"], q["value"]) for q in forms.read(page)] == [("Gender", "listbox", ""), (ask, "buttons", "")]
+    forms.fill(page, {"Gender": "Choose not to disclose", ask: "No"})
+    assert [q["value"] for q in forms.read(page)] == ["Choose not to disclose", "No"]
 
 
 def test_a_corrected_checkbox_answer_replaces_the_old_one(browser):

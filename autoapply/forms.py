@@ -70,6 +70,14 @@ READ = r"""() => {
     }
     return '';
   };
+  const above = g => {  // choices with no title of their own (Rippling): all the text over them, small print too, up to the next question
+    for (let x = up(g), i = 0; x && i < 8; x = up(x), i++) {
+      if (deep('input, textarea, select, [role=combobox], [role=radio]', x).some(c => !g.contains(c))) return '';
+      const at = T(x).lastIndexOf(T(g));
+      if (at > 0) return T(x).slice(0, at);
+    }
+    return '';
+  };
   const star = s => /[*✱]/.test(s) || /\(required\)/i.test(s);
   const attached = e => {  // the file name a page shows once it has taken the upload and emptied the input
     if (e.files.length) return e.files[0].name;
@@ -94,7 +102,7 @@ READ = r"""() => {
       if (!box || !shown(e)) continue;
       let q = groups.get(box);
       if (!q) {
-        const raw = byId(box.getAttribute('aria-labelledby'), box) || box.getAttribute('aria-label') || T(box.querySelector('[slot=label-content]')) || near(box) || T(e);  // no title at all: the first choice names it
+        const raw = byId(box.getAttribute('aria-labelledby'), box) || box.getAttribute('aria-label') || T(box.querySelector('[slot=label-content]')) || near(box) || above(box) || T(e);
         if (!raw || TRAP.test(raw)) continue;
         q = push(raw, 'buttons', {}, box.hasAttribute('required') || box.getAttribute('aria-required') === 'true'); groups.set(box, q);
       }

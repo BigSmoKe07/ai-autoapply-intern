@@ -210,6 +210,7 @@ def due_followups(conn, today):
     st = settings.load()
     return [dict(r) for r in conn.execute(
         """SELECT c.id AS contact_id, c.name, c.company, max(m.sent_at) AS last, m.posting_id,
+                  (SELECT subject FROM messages WHERE contact_id=c.id AND kind='initial' AND channel='email' AND status='sent') AS first_subject,
                   (SELECT body FROM messages WHERE contact_id=c.id AND kind='initial' AND channel='email' AND status='sent') AS first_email
            FROM contacts c JOIN messages m ON m.contact_id=c.id AND m.channel='email' AND m.status='sent'
            WHERE c.replied=0 AND c.email IS NOT NULL AND m.posting_id IN (SELECT id FROM postings)

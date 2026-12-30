@@ -28,7 +28,7 @@ An email address is only used when it is published on the company's own page or 
 
     Hi <first name>, thanks for connecting. I applied for <role>. <One result.> <One question?>
 
-**Follow-up email**, two sentences, at most 50 words, subject "Re: " and the first one: one new fact or link, and the question again.
+**Follow-up email**, two sentences, at most 50 words, subject "Re: " and the first one (`first_subject`): one new fact or link, and the question again.
 
 ## Rules
 

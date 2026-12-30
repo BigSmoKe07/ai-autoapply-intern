@@ -117,7 +117,8 @@ def test_followups_wait_a_week_stop_at_two_and_at_a_reply(conn):
     assert o.due_followups(conn, "2026-12-07") == []
     with pytest.raises(ValueError, match="wait 7 days"):
         mail(conn, c, day="2026-12-07", kind="followup")
-    assert [d["contact_id"] for d in o.due_followups(conn, "2026-12-08")] == [c]
+    [due] = o.due_followups(conn, "2026-12-08")
+    assert due["contact_id"] == c and (due["first_subject"], due["first_email"]) == ("Hi", "Short note.")
     send("2026-12-08", kind="followup")
     send("2026-12-15", kind="followup")
     assert o.due_followups(conn, "2026-12-30") == []

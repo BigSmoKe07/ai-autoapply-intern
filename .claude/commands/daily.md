@@ -47,7 +47,7 @@ Only when `emails` or `linkedin_send` is on. By `rules/outreach.md`:
 1. Find people with a web search, such as `site:linkedin.com/in "<company>" "<school>" software engineer`.
 2. `aa contact add --file private/tmp/people.json`: `[{"company", "name", "role", "why", "email", "email_source": "published" or "verified", "linkedin_url"}]`.
 3. `aa draft add --file private/tmp/messages.json`: `[{"contact_id", "posting_id", "channel": "email", "subject", "body"}]`. Without an email, and with `linkedin_send` on: `"channel": "linkedin_invite"`.
-4. `aa draft followups` lists people to follow up with: `"kind": "followup"`.
+4. `aa draft followups` lists people to follow up with: `"kind": "followup"`, and as subject "Re: " with `first_subject`.
 
 ## 8. Finish
 

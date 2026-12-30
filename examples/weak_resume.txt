@@ -1,0 +1,18 @@
+Sam Example
+sam@example.edu
+Objective
+Passionate and hard-working student looking for an opportunity to grow my skills.
+Education
+Lakeside University 2024 - 2028
+Work Experience
+Campus Shop 06/2025 - Present
+• Responsible for helping customers with their questions
+• Worked on the website of the shop with our team
+• The stock list was updated by me every week.
+Projects
+Todo App 2024
+• Helped build a todo app using cutting-edge technology
+• Helped with testing
+• Helped with the design
+Skills
+Python, Communication, Teamwork

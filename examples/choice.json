@@ -1,0 +1,61 @@
+{
+ "skills": [
+  {
+   "label": "Languages",
+   "items": "Python, TypeScript, JavaScript, SQL, Java"
+  },
+  {
+   "label": "Frameworks and tools",
+   "items": "FastAPI, React, PostgreSQL, Docker, Git, GitHub Actions, CI/CD, Linux, PyTorch, OpenCV"
+  }
+ ],
+ "experience": [
+  {
+   "org": "Lakeside University IT",
+   "bullets": [
+    "Rebuilt the lab booking tool in Python and PostgreSQL for 2,400 students, cutting a booking from 9 clicks to 3",
+    "Traced a slow start page to 48 photos at full size and cut its load time from 6 seconds to 1.5 seconds",
+    "Trained 4 new student developers and wrote the 12-page setup guide the team uses",
+    "Reviewed about 60 pull requests in a team of 5",
+    "Started a nightly backup test without being asked, which caught 2 broken backups"
+   ]
+  },
+  {
+   "org": "Corner Market",
+   "bullets": [
+    "Promoted from cashier to shift lead after 5 months, leading shifts of 6 people",
+    "Automated shift planning in a spreadsheet, cutting it from 3 hours to 40 minutes a week"
+   ]
+  }
+ ],
+ "projects": [
+  {
+   "name": "RideBoard",
+   "bullets": [
+    "Built 14 REST endpoints in FastAPI with 92% test coverage for a ride sharing board that 310 people joined in the first month",
+    "Eliminated double bookings by adding a database lock for 2 requests that arrive at once",
+    "Configured GitHub Actions to test and deploy in 4 minutes, shared with 3 classmates",
+    "Presented the React app to 80 people at the spring demo day"
+   ]
+  },
+  {
+   "name": "Trailcam",
+   "bullets": [
+    "Classified wildlife photos with a PyTorch model trained on 8,000 labeled images, reaching 94% accuracy on 1,000 held-out photos",
+    "Cut the weekly photo review of a nature club from 5 hours to 30 minutes"
+   ]
+  }
+ ],
+ "volunteering": [
+  {
+   "org": "Lakeside Code Club",
+   "bullets": [
+    "Founded a weekly club that teaches Python to 18 high school students"
+   ]
+  }
+ ],
+ "awards": [
+  "Dean's List, 3 semesters",
+  "2nd place, Lakeside Hackathon 2025 (42 teams)"
+ ]
+}

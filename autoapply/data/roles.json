@@ -1,0 +1,66 @@
+{
+ "software": {
+  "label": "Software engineering",
+  "keywords": ["software", "swe", "sde", "developer", "programmer", "application development", "applications developer", "web development", "engineering intern, product", "product engineer", "technology intern", "it intern", "computer science", "backend", "back-end", "back end", "frontend", "front-end", "front end", "full stack", "full-stack", "fullstack", "mobile", "ios", "android"]
+ },
+ "backend": {
+  "label": "Backend",
+  "keywords": ["backend", "back-end", "back end", "server", "api", "distributed systems", "java developer", "python developer", "golang"]
+ },
+ "frontend": {
+  "label": "Frontend",
+  "keywords": ["frontend", "front-end", "front end", "ui engineer", "ui developer", "web developer", "react"]
+ },
+ "fullstack": {
+  "label": "Full stack",
+  "keywords": ["full stack", "full-stack", "fullstack"]
+ },
+ "mobile": {
+  "label": "Mobile",
+  "keywords": ["mobile", "ios", "android", "react native", "flutter"]
+ },
+ "ai": {
+  "label": "AI and machine learning",
+  "keywords": ["machine learning", "ml", "ai", "ai/ml", "ml/ai", "aiml", "artificial intelligence", "deep learning", "llm", "llms", "genai", "generative ai", "agentic", "agents", "nlp", "natural language", "computer vision", "reinforcement learning", "speech"]
+ },
+ "ml-infra": {
+  "label": "ML infrastructure",
+  "keywords": ["ml infrastructure", "ai infrastructure", "ml platform", "ai platform", "mlops", "inference", "training infrastructure", "gpu"]
+ },
+ "data": {
+  "label": "Data science and engineering",
+  "keywords": ["data science", "data scientist", "data engineer", "data engineering", "data analyst", "data analytics", "analytics", "business intelligence", "etl", "database"]
+ },
+ "cloud": {
+  "label": "Cloud, platform and DevOps",
+  "keywords": ["cloud", "devops", "platform", "site reliability", "sre", "infrastructure", "kubernetes", "systems engineer", "production engineer", "networking"]
+ },
+ "security": {
+  "label": "Security",
+  "keywords": ["security", "cybersecurity", "cyber", "appsec", "application security", "penetration", "threat"]
+ },
+ "games": {
+  "label": "Games and graphics",
+  "keywords": ["game", "games", "gameplay", "graphics", "unreal", "unity", "rendering", "tools programmer"]
+ },
+ "embedded": {
+  "label": "Embedded and hardware",
+  "keywords": ["embedded", "firmware", "hardware", "fpga", "asic", "electrical", "robotics", "controls", "rtl", "verification"]
+ },
+ "qa": {
+  "label": "Testing and automation",
+  "keywords": ["qa", "quality assurance", "test engineer", "sdet", "software test", "test automation", "automation"]
+ },
+ "research": {
+  "label": "Research",
+  "keywords": ["research", "researcher", "applied scientist", "research scientist", "research engineer"]
+ },
+ "quant": {
+  "label": "Quant and trading",
+  "keywords": ["quant", "quantitative", "trading", "trader", "algorithmic"]
+ },
+ "product": {
+  "label": "Product management",
+  "keywords": ["product manager", "product management", "apm", "program manager", "technical program"]
+ }
+}

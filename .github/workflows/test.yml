@@ -1,0 +1,29 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest] # macOS costs ten times the minutes in a private repo; it is tested by hand
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install like a new user
+        if: runner.os != 'Windows'
+        run: |
+          sh install.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install like a new user
+        if: runner.os == 'Windows'
+        run: |
+          ./install.ps1
+          "$HOME\.local\bin" >> $env:GITHUB_PATH
+      - run: uv run ruff check
+      - run: uv run pytest -q

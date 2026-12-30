@@ -1,0 +1,11 @@
+# Everything about you lives here and never leaves your computer through git
+private/
+
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+.DS_Store
+.claude/settings.local.json

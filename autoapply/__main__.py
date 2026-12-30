@@ -182,8 +182,13 @@ def _sync(a):
 
 
 def _today(a):
-    with window.attached() as ctx:
-        return page.show(db.connect(), ctx, settings.load()["submit"])
+    path = page.save(db.connect(), settings.load()["submit"])
+    try:
+        with window.attached() as ctx:
+            page.show(path, ctx)
+    except Exception as e:  # the page is worth having without the window too
+        return {"page": str(path), "note": f"open it yourself; the window did not start: {(str(e).splitlines() or [type(e).__name__])[0]}"}
+    return {"page": str(path)}
 
 
 def _track(a):

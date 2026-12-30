@@ -238,6 +238,15 @@ def test_page_and_export_never_run_what_a_posting_says(conn, tmp_path):
     assert "'=HYPERLINK(1)" in (tmp_path / "a.csv").read_text()
 
 
+def test_the_today_page_is_written_without_a_window_too(conn, capsys, monkeypatch):
+    def no_window():
+        raise RuntimeError("no display")
+    monkeypatch.setattr(cli.window, "attached", no_window)
+    cli.main(["today"])
+    out = json.loads(capsys.readouterr().out)
+    assert "no display" in out["note"] and "Today" in Path(out["page"]).read_text(encoding="utf-8")
+
+
 def run(capsys, *args):
     with pytest.raises(SystemExit):
         cli.main(list(args))

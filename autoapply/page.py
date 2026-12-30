@@ -62,13 +62,16 @@ def render(conn, mode="me", today=None):
             f"<main><h1>{today:%A}, {today:%B} {today.day}</h1><p>{escape(said)}</p>{empty}{body}{table}</main></html>")
 
 
-def show(conn, ctx, mode="me"):
+def save(conn, mode="me"):
     path = paths.private("today.html")
     paths.write(path, render(conn, mode))
+    return path
+
+
+def show(path, ctx):
     page = next((p for p in ctx.pages if p.url.endswith("/today.html")), None) or next((p for p in ctx.pages if p.url in ("about:blank", "chrome://newtab/")), None) or ctx.new_page()
     page.goto(path.as_uri())
     page.bring_to_front()
-    return {"page": str(path)}
 
 
 def track(conn):

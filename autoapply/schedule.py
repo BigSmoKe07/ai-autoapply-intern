@@ -1,4 +1,4 @@
-"""The daily run: search, then Claude Code with /daily, then the today page. Installed with the system's own scheduler."""
+"""The daily run: search, then Claude Code with /daily, then the today page. And the watch between the runs. Installed with the system's own scheduler."""
 import os
 import plistlib
 import shlex
@@ -10,9 +10,11 @@ from pathlib import Path
 from autoapply import paths, settings
 
 NAME = "ai-autoapply-intern"
+EVERY = (3, 12)  # hours between two rounds of the watch
+DAY = (8, 22)  # no notification at night
 ALONE = "AUTOAPPLY_UNATTENDED"  # set for everything the daily run starts; the command line then refuses what needs the user
 RUN = "uv run autoapply"
-COMMANDS = ("doctor", "sync", "settings", "profile", "score", "shortlist", "read", "fit", "pick", "show", "resume", "cover", "form", "review", "mark", "ask", "people", "contact", "draft", "track", "today")
+COMMANDS = ("doctor", "sync", "settings", "profile", "score", "shortlist", "read", "fit", "pick", "show", "resume", "cover", "form", "review", "mark", "ask", "people", "contact", "draft", "deadline", "track", "today")
 MAIL = ("search_threads", "get_thread", "get_message")
 PEOPLE = ("firecrawl_search", "people_company_search", "people_company_enrich")  # when the user has connected Firecrawl to Claude Code
 MAIL_WRITES = ("send_message", "reply", "forward", "create_draft", "update_draft")
@@ -34,7 +36,7 @@ def run():
     steps = [["uv", "run", "autoapply", "search", "--boards"]]
     if claude:
         steps.append([claude, "-p", "/daily scheduled", "--permission-mode", "manual", "--permission-prompts", "none", "--allowedTools", ",".join(yes), "--disallowedTools", ",".join(no)])
-    steps.append(["uv", "run", "autoapply", "today"])
+    steps += [["uv", "run", "autoapply", "today"], ["uv", "run", "autoapply", "watch", "--remind"]]
     codes = []
     with open(log, "a", encoding="utf-8") as f:
         for s in steps:
@@ -50,28 +52,33 @@ def _path():
     return os.pathsep.join(dict.fromkeys([*found, *(["/usr/bin", "/bin", "/usr/sbin", "/usr/local/bin", "/opt/homebrew/bin"] if sys.platform != "win32" else os.environ["PATH"].split(os.pathsep))]))
 
 
-def plist(repo, uv, hour, minute, path):
+def name(what):
+    return NAME if what == "daily" else f"{NAME}-{what}"
+
+
+def plist(repo, uv, hours, minute, path, what="daily"):
     log = f"{repo}/private/logs/launchd.log"
-    return plistlib.dumps({"Label": NAME, "ProgramArguments": [uv, "run", "autoapply", "daily"], "WorkingDirectory": str(repo), "StartCalendarInterval": {"Hour": hour, "Minute": minute},
+    return plistlib.dumps({"Label": name(what), "ProgramArguments": [uv, "run", "autoapply", what], "WorkingDirectory": str(repo), "StartCalendarInterval": [{"Hour": h, "Minute": minute} for h in hours],
                            "StandardOutPath": log, "StandardErrorPath": log, "EnvironmentVariables": {"PATH": path}})  # a missed run starts at the next wake
 
 
-def cron(old, repo, uv, hour, minute, path):
-    """The user's crontab with our one line replaced. hour None takes it out. Cron knows neither the screen nor the password store, so the line names them."""
+def cron(old, repo, uv, hours, minute, path, what="daily"):
+    """The user's crontab with our one line replaced. No hours take it out. Cron knows neither the screen nor the password store, so the line names them."""
     desktop = "".join(f" {k}={shlex.quote(os.environ[k])}" for k in ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS") if os.environ.get(k))
-    lines = [x for x in old.splitlines() if not x.endswith(f"# {NAME}")]
-    if hour is not None:
-        line = f"{minute} {hour} * * * cd {shlex.quote(str(repo))} && PATH={shlex.quote(path)}{desktop} {shlex.quote(uv)} run autoapply daily >/dev/null 2>&1 # {NAME}"
+    lines = [x for x in old.splitlines() if not x.endswith(f"# {name(what)}")]
+    if hours:
+        line = f"{minute} {','.join(map(str, hours))} * * * cd {shlex.quote(str(repo))} && PATH={shlex.quote(path)}{desktop} {shlex.quote(uv)} run autoapply {what} >/dev/null 2>&1 # {name(what)}"
         lines.append(line.replace("%", r"\%"))  # to cron a bare % ends the line
     return "\n".join(lines) + "\n" if lines else ""
 
 
-def task(repo, uv, hour, minute):
+def task(repo, uv, hours, minute, what="daily"):
     """PowerShell that registers the run on Windows: also on battery, and later in the day when the computer was off."""
     q = lambda s: "'" + str(s).replace("'", "''") + "'"
-    return (f"$ErrorActionPreference='Stop'; Register-ScheduledTask -Force -TaskName {q(NAME)}"
-            f" -Action (New-ScheduledTaskAction -Execute {q(uv)} -Argument 'run autoapply daily' -WorkingDirectory {q(repo)})"
-            f" -Trigger (New-ScheduledTaskTrigger -Daily -At '{hour:02d}:{minute:02d}')"
+    at = ", ".join(f"(New-ScheduledTaskTrigger -Daily -At '{h:02d}:{minute:02d}')" for h in hours)
+    return (f"$ErrorActionPreference='Stop'; Register-ScheduledTask -Force -TaskName {q(name(what))}"
+            f" -Action (New-ScheduledTaskAction -Execute {q(uv)} -Argument 'run autoapply {what}' -WorkingDirectory {q(repo)})"
+            f" -Trigger {at}"
             " -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable) | Out-Null")
 
 
@@ -82,28 +89,30 @@ def _call(*args, **k):
     return r.stdout
 
 
-def set_(on, at="08:30"):
+def set_(on, at="08:30", what="daily", every=EVERY[0]):
     hour, _, minute = at.partition(":")
     if not (hour.isdigit() and minute.isdigit() and int(hour) < 24 and int(minute) < 60):
         raise ValueError("the time looks like 08:30")
-    hour, minute, uv, repo = int(hour), int(minute), shutil.which("uv"), paths.ROOT
+    if not EVERY[0] <= every <= EVERY[1]:
+        raise ValueError(f"every {EVERY[0]} to {EVERY[1]} hours")
+    hours, minute, uv, repo = [int(hour)] if what == "daily" else list(range(*DAY, every)), int(minute) if what == "daily" else 0, shutil.which("uv"), paths.ROOT
     if on and not uv:
         raise RuntimeError("uv was not found")
     paths.private("logs", "x")
     if sys.platform == "darwin":
-        target, domain = Path.home() / f"Library/LaunchAgents/{NAME}.plist", f"gui/{os.getuid()}"
-        subprocess.run(["launchctl", "bootout", f"{domain}/{NAME}"], capture_output=True)  # not loaded yet is fine
+        target, domain = Path.home() / f"Library/LaunchAgents/{name(what)}.plist", f"gui/{os.getuid()}"
+        subprocess.run(["launchctl", "bootout", f"{domain}/{name(what)}"], capture_output=True)  # not loaded yet is fine
         target.unlink(missing_ok=True)
         if on:
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(plist(repo, uv, hour, minute, _path()))
+            target.write_bytes(plist(repo, uv, hours, minute, _path(), what))
             _call("launchctl", "bootstrap", domain, str(target))
     elif sys.platform == "win32":
         if on:
-            _call("powershell", "-NoProfile", "-Command", task(repo, uv, hour, minute))
+            _call("powershell", "-NoProfile", "-Command", task(repo, uv, hours, minute, what))
         else:
-            subprocess.run(["schtasks", "/Delete", "/F", "/TN", NAME], capture_output=True)
+            subprocess.run(["schtasks", "/Delete", "/F", "/TN", name(what)], capture_output=True)
     else:
         old = subprocess.run(["crontab", "-l"], capture_output=True, text=True).stdout
-        _call("crontab", "-", input=cron(old, repo, uv, hour if on else None, minute, _path()))
-    return {"daily_run": f"every day at {hour:02d}:{minute:02d}, when this computer is on" if on else "off"}
+        _call("crontab", "-", input=cron(old, repo, uv, hours if on else [], minute, _path(), what))
+    return {"daily_run" if what == "daily" else what: f"every day at {', '.join(f'{h:02d}:{minute:02d}' for h in hours)}, when this computer is on" if on else "off"}

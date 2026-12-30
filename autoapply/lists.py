@@ -11,7 +11,7 @@ from autoapply.http import fetch_json
 
 RAW = "https://raw.githubusercontent.com/{}/dev/.github/scripts/listings.json"
 REPOS = ("SimplifyJobs/Summer2027-Internships", "vanshb03/Summer2027-Internships")  # GitHub sends an older year's name on to the newest list
-HOURS = 3
+HOURS = 2  # less than the shortest time between two rounds of the watch
 _STARTS = {"winter": 1, "spring": 1, "summer": 5, "fall": 8}
 
 

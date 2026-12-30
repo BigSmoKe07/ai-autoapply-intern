@@ -8,11 +8,13 @@ import os
 import re
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
 from autoapply import (
     apply,
     db,
+    deadlines,
     doctor,
     jobs,
     keys,
@@ -27,6 +29,7 @@ from autoapply import (
     settings,
     setup_page,
     tailor,
+    watch,
     web,
     window,
 )
@@ -342,7 +345,20 @@ def _daily(a):
 
 
 def _schedule(a):
-    return schedule.set_(a.action == "on", a.at)
+    return schedule.set_(a.action == "on", a.at, a.what, a.every)
+
+
+def _watch(a):
+    return watch.run(db.connect(), settings.load(), search=not a.remind)
+
+
+def _deadline(a):
+    conn = db.connect()
+    if a.action == "add":
+        return _each(_json(a.file, list), lambda d: deadlines.add(conn, d))
+    if a.action == "done":
+        deadlines.done(conn, a.id)
+    return [{**{k: r[k] for k in ("id", "posting_id", "company", "title", "kind", "due", "what", "said")}, "when": deadlines.when(r["due"], datetime.now())} for r in deadlines.waiting(conn)]
 
 
 def parser():
@@ -389,7 +405,10 @@ def parser():
     cmd("linkedin", _linkedin, "sign in, find accepted invites, send one approved message", arg("action", choices=("login", "check", "send")), arg("id", type=int, nargs="?"))
     cmd("key", _key, "keys and site passwords in the system's password store", arg("action", choices=("set", "show", "list", "delete")), arg("name", nargs="?"))
     cmd("daily", _daily, "one daily run, now")
-    cmd("schedule", _schedule, "turn the daily run on or off", arg("action", choices=("on", "off")), arg("--at", default="08:30", help="such as 08:30"))
+    cmd("watch", _watch, "look for strong new jobs without AI, and show one notification about them and about close deadlines", arg("--remind", action="store_true", help="deadlines only, no search"))
+    cmd("deadline", _deadline, "online tests, interviews and answers with a date", arg("action", choices=("add", "list", "done")), arg("id", type=int, nargs="?"), file)
+    cmd("schedule", _schedule, "turn the daily run, or the watch between the runs, on or off", arg("action", choices=("on", "off")), arg("what", nargs="?", choices=("daily", "watch"), default="daily"),
+        arg("--at", default="08:30", help="for the daily run, such as 08:30"), arg("--every", type=int, default=schedule.EVERY[0], help="for the watch: hours between two rounds, 3 to 12"))
     return p
 
 

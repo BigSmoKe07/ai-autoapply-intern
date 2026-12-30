@@ -1,10 +1,10 @@
 """The today page: what is ready, what needs the user, the messages waiting for a yes, and every application so far."""
 import csv
 import io
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from html import escape
 
-from autoapply import apply, outreach, paths
+from autoapply import apply, deadlines, outreach, paths
 
 OUTCOMES = ("interview", "offer", "rejected")
 NAMES = {"": "Waiting", "interview": "Interview", "offer": "Offer", "rejected": "Rejected"}
@@ -34,6 +34,13 @@ def _message(m):
             f"<br><small>{escape(m['why'] or '')}. For {escape(m['title'] or '')}</small>{stuck}{text}</div>")
 
 
+def _deadline(d, now):
+    """Words only: a link from a mail must not look checked because it stands on this page."""
+    said = " ".join(f"{label} {escape(d[k])}." for label, k in (("In the mail:", "said"), ("From", "sender")) if d[k])
+    return (f"<div class=row><b>{escape(d['company'])}</b>, {deadlines.KINDS[d['kind']].lower()} {escape(deadlines.when(d['due'], now))}"
+            f"<br><small>{escape(d['title'] or '')}</small><p>{escape(d['what'])}</p><p><small>{said}</small></p></div>")
+
+
 def _applied(conn):
     return conn.execute("SELECT id, company, title, location, url, role, source, applied_at, COALESCE(outcome, '') outcome FROM postings WHERE status='applied' ORDER BY applied_at DESC, id").fetchall()
 
@@ -43,9 +50,14 @@ def render(conn, mode="me", today=None):
     jobs = lambda s: conn.execute("SELECT company, title, location, url, fit, fit_reason, note, warnings FROM postings WHERE status=? ORDER BY fit DESC", (s,)).fetchall()
     ready = {"me": "Read each form in its tab, then press Submit there.", "ask": "Run /send in Claude Code to read the answers and approve them.", "auto": "These go out on the next run."}[mode]
     ready += f" The forms wait {apply.TAB_DAYS} days in the tool's browser window. Closing it loses them."
-    parts = [("white", "Ready to submit", ready, [_job(r, r["note"] or r["fit_reason"]) for r in jobs("filled")]),
+    now = datetime.combine(today, datetime.min.time())
+    fresh = conn.execute("SELECT p.company, p.title, p.location, p.url, p.fit, p.warnings, a.why FROM alerts a JOIN postings p ON p.id=a.id WHERE a.why IS NOT NULL AND p.status='new' AND a.at>=? ORDER BY a.at DESC",
+                         ((today - timedelta(days=1)).isoformat(),)).fetchall()
+    parts = [("yellow", "Deadlines", "Open the mail itself to begin. Tell Claude which are done.", [_deadline(d, now) for d in deadlines.waiting(conn, now)]),
+             ("white", "Ready to submit", ready, [_job(r, r["note"] or r["fit_reason"]) for r in jobs("filled")]),
              ("yellow", "Needs you", "Something on the form is yours to answer.", [_job(r, r["note"]) for r in jobs("needs_you")]),
              ("yellow", "Check by hand", "It is not certain these were sent.", [_job(r, r["note"]) for r in jobs("check_first")]),
+             ("white", "New and close to your profile", "Found since yesterday. /apply with the link prepares one now.", [_job(r, r["why"]) for r in fresh]),
              ("white", "Too late", "", [_job(r, r["note"]) for r in conn.execute("SELECT company, title, location, url, fit, note, warnings FROM postings WHERE status='expired' AND filled_at>=? ORDER BY filled_at DESC",
                                                                         ((today - timedelta(days=21)).isoformat(),))]),
              ("pink", "Messages", f"None is sent before you approve it with /send. After {outreach.WAIT_DAYS} days a draft is dropped.", [_message(m) for m in outreach.waiting(conn)]),

@@ -13,5 +13,6 @@ The user is here. Talk plainly, ask a little at a time, show results early. The 
 7. **Accounts**, only when `aa settings` shows `accounts` on. Say that the passwords go into this computer's password store, and that 1Password works too: "Accounts on job sites" in README.md has the three steps.
 8. **LinkedIn**, only when `aa settings` shows `linkedin_send` on. Say that LinkedIn's terms forbid this and that it can restrict or close the account, and ask whether they still want it. Yes: `aa linkedin login`. No: they turn it off on the setup page.
 9. **Daily run.** Offer it: every morning it finds jobs, writes the resumes and fills the forms, and it uses their Claude plan. It sends no message. Say what their `submit` setting means: `me`, they press Submit in the tab; `ask`, the tool presses it after their yes to that job in `/send`; `auto`, the tool presses it without asking. Yes: `aa schedule on --at 08:30`, with the time they want.
+10. **Alerts.** Offer them too: every few hours in the day the tool looks for new jobs without AI and shows one notification when some are close to their profile, or when a test or an interview is near. Yes: `aa schedule on watch --every 3`.
 
 End with what they can do now: `/daily` for a first run, or `/apply <link>` for one job.

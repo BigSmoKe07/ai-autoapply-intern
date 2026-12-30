@@ -1,6 +1,6 @@
 import pytest
 
-from autoapply.filters import dedup_key, elsewhere, sanitize, season, visa, wrong_level
+from autoapply.filters import STATE, dedup_key, elsewhere, sanitize, season, visa, wrong_level
 
 TERMS = ["Summer 2027", "Fall 2027"]
 
@@ -170,6 +170,10 @@ def test_wrong_level(title, out_for):
     ("London, UK", "United Kingdom", False), ("London, UK", "UK", False), ("Dublin, Ohio, United States", "United States", False), ("Albuquerque, New Mexico", "United States", False), ("Mexico City, Mexico", "United States", True)])
 def test_elsewhere(place, where, out):  # the user's country, however it is written, and towns that share a name
     assert elsewhere(place, where) is out
+
+
+def test_state_codes():
+    assert [STATE[x] for x in ("alaska", "maine", "new mexico", "north dakota", "ohio", "west virginia", "wyoming")] == ["AK", "ME", "NM", "ND", "OH", "WV", "WY"] and len(STATE) == 50
 
 
 def test_sanitize_strips_and_warns():

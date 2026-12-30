@@ -93,6 +93,15 @@ def test_match_prefers_whole_words():
     assert forms.match(["State University of Lakeside - North"], "State University of Lakeside North") == 0
 
 
+@pytest.mark.parametrize("options, value, want", [
+    (["Portland, ME, US", "Portland, OR, US"], "Portland, OR", 1), (["Lakeside, Florida, United States", "Lakeside, Ohio, United States"], "Lakeside, OH", 1),
+    (["Lakeside, FL, US", "Lakeside, OH, US"], "Lakeside, Ohio", 1), (["Charleston, SC, US", "Charleston, WV, US"], "Charleston, West Virginia", 1),
+    (["Springfield, IL, US", "Springfield, OR, US"], "Springfield, IN", None), (["Springfield, Vermont, United States", "Springfield, Illinois, United States"], "Springfield, MO", None),
+    (["Lakeside"], "Lakeside, OH", None)])
+def test_a_town_in_another_state_is_no_match(options, value, want):
+    assert forms.match(options, value) == want
+
+
 def test_web_components_and_class_only_required_marks(browser, tmp_path):
     page = browser.new_page()
     page.goto(f"{PAGES}/shadow.html")

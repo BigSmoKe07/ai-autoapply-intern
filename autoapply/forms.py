@@ -9,6 +9,8 @@ from urllib.parse import urlparse
 
 from playwright.sync_api import TimeoutError
 
+from autoapply import filters
+
 ALLOWED = {"next", "continue", "save and continue", "save & continue", "create account", "sign in", "add", "add another",
            "add experience", "add education", "add license", "add skill", "add another link", "cancel",  # Oracle: these open, save or drop one entry
            "create an account", "expand all sections", "save", "remove",  # SuccessFactors: Save keeps a draft, Remove drops one entry
@@ -231,10 +233,13 @@ def visible_options(page):
     return page.locator(OPTION).evaluate_all(f"els => els.map({TEXT})")
 
 
+def _low(s):  # "Lakeside, Ohio" and "Lakeside, OH" are one place
+    return re.sub(rf"(?<=, )(?:{'|'.join(filters.STATE)})\b", lambda m: filters.STATE[m[0]].lower(), s.strip().casefold())
+
+
 def match(options, value):
     """Index of the option for value: exact, then starts with it, then holds it, then holds all its words."""
-    low = [o.strip().casefold() for o in options]
-    v = value.strip().casefold()
+    low, v = [_low(o) for o in options], _low(value)
     if not v:
         return None
     if v in low:

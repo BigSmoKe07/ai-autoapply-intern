@@ -189,6 +189,7 @@ def test_no_never_picks_an_option_that_only_holds_the_word():
     assert answers.fit(["No, but I will in the future", "Yes"], "Yes") == "Yes"
     assert answers.fit(["No, but yes in the future", "I am not sure"], "Yes") is None
     assert answers.fit(["No, I do not need it", "No, not now"], "No") is None  # two could be meant
+    assert answers.fit(["United States Minor Outlying Islands (+1)", "United States (+1)"], "United States") == "United States (+1)"
 
 
 def test_moving_and_paying_for_it_are_two_questions():

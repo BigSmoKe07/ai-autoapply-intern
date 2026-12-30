@@ -161,7 +161,7 @@ def fit(options, value):
     for v in (value, *SAME.get(value, ())):
         v = v.casefold()
         whole = re.compile(rf"(?<!\w){re.escape(v)}(?!\w)")
-        tests = (lambda o, v=v: o == v, whole.match, whole.search)
+        tests = (lambda o, v=v: re.sub(r"\s*\(\+\d+\)$", "", o) == v, whole.match, whole.search)  # "United States (+1)" is not "United States Minor Outlying Islands (+1)"
         for test in tests[:2] if v in ("yes", "no") else tests:  # "No, but yes later" holds a yes and means no
             hit = only(test)
             if hit is not None:

@@ -34,5 +34,5 @@ To read the page again use `aa form fields '<id>'`. `form open` loads it anew an
 | Workday wants the account confirmed by email | find the newest mail from that employer's Workday, then `aa form verify '<id>' --url '<the link>'`. No access to mail: tell the user |
 | a SuccessFactors sign-up page | `aa form password '<id>'`; the user presses the button |
 | an account exists | the user saves its password: `uv run autoapply key set "<name it gives>"` in their own terminal |
-| a legal or personal question, a consent or a signature that no saved answer settles | leave it; the user answers it in the tab, or on the setup page for every form |
+| a legal or personal question, a consent or a signature that no saved answer settles | leave it; the user answers it in the tab. When the setup page has that question, an answer there fills it on every form |
 | a CAPTCHA | leave it for the user |

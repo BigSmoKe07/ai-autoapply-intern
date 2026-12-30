@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from autoapply import db, window
+from autoapply import db, keys, window
 
 ROOT = Path(__file__).resolve().parent.parent
 os.environ["AUTOAPPLY_HOME"] = str(ROOT / "tests" / "no-home")  # no test may ever touch the real private folder
@@ -36,6 +36,19 @@ def conn(home):
     c = db.connect()
     yield c
     c.close()  # Windows cannot delete an open file
+
+
+@pytest.fixture
+def ring(home, monkeypatch):
+    """The system's password store, kept in a dict."""
+    kept = {}
+
+    class Ring:
+        get_password = staticmethod(lambda service, name: kept.get(name))
+        set_password = staticmethod(lambda service, name, value: kept.__setitem__(name, value))
+        delete_password = staticmethod(lambda service, name: kept.pop(name))
+    monkeypatch.setattr(keys, "_ring", lambda: Ring)
+    return kept
 
 
 @pytest.fixture(scope="module")

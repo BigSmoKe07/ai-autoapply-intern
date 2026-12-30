@@ -5,6 +5,8 @@ import secrets
 import string
 import sys
 
+from autoapply import onepassword
+
 SERVICE = "ai-autoapply-intern"
 CHUNK = 1000  # Windows holds at most 2,560 bytes in one entry, two for each letter
 SYMBOLS = "!@#%*-_+="
@@ -22,14 +24,18 @@ def _ring():
     return keyring
 
 
+def _read(name):
+    ring = _ring()
+    first = ring.get_password(SERVICE, name)
+    if first is None or not first.startswith("parts:"):
+        return first
+    return "".join(ring.get_password(SERVICE, f"{name}#{i}") or "" for i in range(int(first[6:])))
+
+
 def get(name):
     """The secret, or None when it is not saved or there is no store."""
     try:
-        ring = _ring()
-        first = ring.get_password(SERVICE, name)
-        if first is None or not first.startswith("parts:"):
-            return first
-        return "".join(ring.get_password(SERVICE, f"{name}#{i}") or "" for i in range(int(first[6:])))
+        return _read(name)
     except Exception as e:  # keyring's own errors differ by system; the text could quote the entry
         print(f"password store: {type(e).__name__}", file=sys.stderr)
         return None
@@ -81,11 +87,21 @@ def _new():
             return p
 
 
-def password(site):
-    """(password for a careers site, True when it was made now). Saved and read back before anyone uses it."""
-    kept = get(site)
+def password(site, url="", username="", make=True):
+    """(password for a careers site, True when it was made now), or (None, False) when there is none and make is off.
+    New ones go to 1Password when its token is saved. Saved and read back before anyone uses it."""
+    try:
+        kept, token = _read(site), _read(onepassword.TOKEN)
+    except NoStore:
+        raise
+    except Exception as e:  # never taken for "no password": a new one would replace the real one
+        raise NoStore(f"the password store could not be read: {type(e).__name__}") from None
     if kept:
         return kept, False
+    if token:
+        return onepassword.password(token, site, url, username, make)
+    if not make:
+        return None, False
     secret = _new()
     save(site, secret)
     return secret, True

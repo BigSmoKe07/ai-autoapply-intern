@@ -3,7 +3,7 @@ import os
 import shutil
 from pathlib import Path
 
-from autoapply import keys, paths, profile, settings, setup_page, window
+from autoapply import keys, onepassword, paths, profile, settings, setup_page, window
 
 
 def checks():
@@ -20,8 +20,12 @@ def checks():
     try:
         keys._ring()
         add("Password store", True, "ready")
+        token = keys.get(onepassword.TOKEN)
+        if token:
+            onepassword.check(token)
+        add("Site passwords", True, f"in 1Password, in the vault {onepassword.VAULT!r}" if token else "in the password store. To keep them in 1Password: uv run autoapply key set 1password")
     except Exception as e:
-        add("Password store", False, str(e).splitlines()[0])
+        add("Site passwords" if isinstance(e, onepassword.Failed) else "Password store", False, str(e).splitlines()[0])
     left = setup_page.open_questions()
     add("Setup page", not left, "answered" if not left else "run /setup in Claude Code. Still open: " + ", ".join(ask for _, ask in left))
     try:

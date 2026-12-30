@@ -17,6 +17,7 @@ from autoapply import (
     jobs,
     keys,
     linkedin,
+    onepassword,
     outreach,
     page,
     paths,
@@ -327,7 +328,12 @@ def _key(a):
     secret = getpass.getpass(f"{a.name} (not shown as you type): ").strip()
     if not secret:
         raise ValueError("nothing typed, nothing saved")
+    if a.name == onepassword.TOKEN:
+        onepassword.check(secret)
     keys.save(a.name, secret)
+    conn = db.connect()
+    conn.execute("DELETE FROM questions WHERE text LIKE ?", (f'%key set "{a.name}"',))  # it asked for this one, and may try again now
+    conn.commit()
     return {"saved": a.name}
 
 

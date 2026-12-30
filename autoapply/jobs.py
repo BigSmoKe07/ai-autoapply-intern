@@ -186,18 +186,18 @@ def refresh(conn, rows, st, details=None):
     keep = []
     for r, url, d in zip(rows, urls, found, strict=True):
         if conn.execute("SELECT 1 FROM postings WHERE id<>? AND (id=? OR url=?) AND status<>'dropped'", (r["id"], boards.job_id(url), url)).fetchone():
-            conn.execute("UPDATE postings SET status='dropped' WHERE id=?", (r["id"],))  # the same job, listed twice under two titles
+            conn.execute("UPDATE postings SET status='dropped' WHERE id=? AND status='new'", (r["id"],))  # the same job, listed twice under two titles
             continue
         conn.execute("UPDATE postings SET url=? WHERE id=?", (url, r["id"]))
         have = conn.execute("SELECT description FROM postings WHERE id=?", (r["id"],)).fetchone()[0]
         if d["open"] is False:
-            conn.execute("UPDATE postings SET status='closed' WHERE id=?", (r["id"],))
+            conn.execute("UPDATE postings SET status='closed' WHERE id=? AND status='new'", (r["id"],))  # the user may have picked it in the meantime
             continue
         if d["text"] and not (have or "").strip():
             text, warnings = filters.sanitize(d["text"])
             v = filters.visa(text, st["status"])
-            conn.execute("UPDATE postings SET description=?, visa=?, season=?, warnings=?, status=? WHERE id=?",
-                         (text, v, filters.season(r["title"], text, st["terms"]), "\n".join(warnings), "dropped" if v == "blocked" else "new", r["id"]))
+            conn.execute("UPDATE postings SET description=?, visa=?, season=?, warnings=?, status=CASE WHEN status='new' AND ?='blocked' THEN 'dropped' ELSE status END WHERE id=?",
+                         (text, v, filters.season(r["title"], text, st["terms"]), "\n".join(warnings), v, r["id"]))
             if v == "blocked":
                 continue
         keep.append(r)
@@ -225,10 +225,10 @@ def read(conn, ctx, st, id):
     finally:
         page.close()
     v = filters.visa(text, st["status"])
-    status = "dropped" if v == "blocked" and r["status"] == "new" else r["status"]
-    conn.execute("UPDATE postings SET description=?, visa=?, season=?, warnings=?, status=? WHERE id=?", (text, v, filters.season(r["title"], text, st["terms"]), "\n".join(warnings), status, id))
+    conn.execute("UPDATE postings SET description=?, visa=?, season=?, warnings=?, status=CASE WHEN status='new' AND ?='blocked' THEN 'dropped' ELSE status END WHERE id=?",
+                 (text, v, filters.season(r["title"], text, st["terms"]), "\n".join(warnings), v, id))
     conn.commit()
-    return {"id": id, "status": status, "visa": v, "warnings": warnings, "text": text[:8000]}
+    return {"id": id, "status": row(conn, id)["status"], "visa": v, "warnings": warnings, "text": text[:8000]}
 
 
 def choose(conn, ids):

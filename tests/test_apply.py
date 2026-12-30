@@ -168,6 +168,14 @@ def test_a_form_that_takes_the_file_box_away_still_has_the_file(conn, ctx):  # G
     assert apply.done(conn, ctx, "g:1")["status"] == "filled" and list(apply.review(conn, ctx, "g:1")["files"]) == ["Resume"]
 
 
+def test_a_greyed_out_send_button_means_something_is_missing(conn, ctx):
+    page = filled(conn, ctx)
+    assert apply.done(conn, ctx, "g:1")["status"] == "filled"
+    page.evaluate("document.querySelector('button').setAttribute('aria-disabled', 'true')")
+    out = apply.done(conn, ctx, "g:1")
+    assert out["status"] == "needs_you" and "greyed out" in out["note"]
+
+
 def test_a_page_too_long_for_a_picture_is_marked_all_the_same(conn, ctx, monkeypatch):
     settings.save({"submit": "auto"})
     page = filled(conn, ctx)

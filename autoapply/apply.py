@@ -250,6 +250,8 @@ def _open_ends(page, id):
         out.append("the resume went in nowhere; look if this is the application form at all")
     if not step and _next_button(page):
         out.append("another page follows; run form next")
+    if not step and forms.greyed(page):
+        out.append("the button that sends the form is greyed out, so something is still missing")
     if why := forms.trouble(page):
         out.append(f"the page says: {why}")
     return out

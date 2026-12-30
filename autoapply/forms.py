@@ -660,6 +660,12 @@ def submit_button(page):
     return None
 
 
+def greyed(page):
+    """The button that sends the form is there but cannot be pressed: the site still misses something, marked as required or not."""
+    found = [b for b in page.get_by_role("button").all() if b.is_visible() and label_of(b) in SUBMIT]
+    return bool(found) and not any(b.is_enabled() for b in found)
+
+
 def submit(page, button):
     """Send the application. Only apply.submit() may call this."""
     try:

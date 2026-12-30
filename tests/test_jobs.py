@@ -72,8 +72,9 @@ def test_a_second_opening_with_the_same_title_is_not_picked_after_applying(conn,
     conn.execute("UPDATE postings SET status='applied' WHERE id='greenhouse:1'")
     assert jobs.shortlist(conn, st, 5, NOW) == []
     assert jobs.choose(conn, ["greenhouse:2"])[0]["company"] == "Acme"  # the user may still ask for it
-    with pytest.raises(ValueError, match="applied already"):
-        jobs.choose(conn, ["greenhouse:1"])
+    conn.execute("UPDATE postings SET status='needs_you' WHERE id='greenhouse:2'")  # to try a form again
+    sent, unknown, again = jobs.choose(conn, ["greenhouse:1", "nope", "greenhouse:2"])
+    assert "applied already" in sent["error"] and "unknown" in unknown["error"] and again["company"] == "Acme"
 
 
 def test_refresh_drops_closed_jobs_and_fills_in_the_text(conn, st):

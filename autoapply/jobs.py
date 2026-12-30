@@ -208,13 +208,20 @@ def read(conn, ctx, st, id):
 
 
 def choose(conn, ids):
-    """Jobs the user named: picked whatever their fit."""
+    """Jobs the user named: picked whatever their fit. One that cannot be picked does not stop the rest."""
+    out = []
     for id in ids:
-        if row(conn, id)["status"] not in ("new", "dropped", "closed", "expired", "picked"):
-            raise ValueError(f"{id} is {row(conn, id)['status']} already")
-    conn.executemany("UPDATE postings SET status='picked', filled_at=NULL WHERE id=?", [(i,) for i in ids])
+        try:
+            r = row(conn, id)
+            if r["status"] not in ("new", "dropped", "closed", "expired", "picked", "tailored", "needs_you"):
+                raise ValueError(f"{id} is {r['status']} already")
+        except ValueError as e:
+            out.append({"id": id, "error": str(e)})
+            continue
+        conn.execute("UPDATE postings SET status='picked', filled_at=NULL WHERE id=?", (id,))
+        out.append({k: r[k] for k in ("id", "company", "title", "location", "url", "role")})
     conn.commit()
-    return [{k: row(conn, i)[k] for k in ("id", "company", "title", "location", "url", "role")} for i in ids]
+    return out
 
 
 def save_fit(conn, items):

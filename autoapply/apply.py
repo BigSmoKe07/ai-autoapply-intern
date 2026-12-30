@@ -82,7 +82,7 @@ def _note_answers(page, id):
             names = {Path(f).name for f in tailor.files(id).values()}
             asks = lambda k: [key for key, v in kept[k] if v not in names] or [key for key, _ in kept[k]]  # a hidden box for the resume can be on every page
             seen = [k for k in kept if k == at or k.startswith(f"{at} #")]
-            at = next((k for k in seen if 2 * sum(key in here for key, _ in kept[k]) >= len(kept[k])), f"{at} #{len(seen) + 1}" if seen else at)
+            at = next((k for k in seen if 2 * sum(key in here for key in asks(k)) >= len(asks(k))), f"{at} #{len(seen) + 1}" if seen else at)
     kept[at] = now
     kept["files"] = {**_sums(id), **kept.get("files", {})}
     paths.save_json(_record(id), kept)
@@ -239,6 +239,7 @@ def _next_button(page):
 def next_(conn, ctx, id):
     """Go to the form's next page and fill what the saved answers settle there."""
     r, page, got = db.row(conn, id), _tab(conn, ctx, id), {}
+    learn.collect(conn, page, id)
     _note_answers(page, id)
     if workday.step(page):
         got = workday.advance(page)
@@ -252,7 +253,10 @@ def next_(conn, ctx, id):
             raise ValueError(f"the page says: {why}")
         forms.press(page, b)
         page.wait_for_timeout(4000)
-    return {"id": id, **got, **({"step": "Review"} if workday.step(page) == "Review" else _page(page, r))}
+    out = {"id": id, **got, **({"step": "Review"} if workday.step(page) == "Review" else _page(page, r))}
+    if learn.running(id):
+        learn.start(page, id)
+    return out
 
 
 def _open_ends(page, id):

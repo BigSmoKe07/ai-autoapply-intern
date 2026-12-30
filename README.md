@@ -79,7 +79,7 @@ A legal question that no saved answer settles stays open for you, and so does a 
 ## After you applied
 
 - **Tests and interviews.** With your mail connected, `/daily` finds their dates, and the today page shows them first.
-- **Your corrections.** When you change an answer in a form it has filled, `/send` asks whether to use yours next time. Nothing is kept without your yes.
+- **Your corrections.** When you change an answer in a form it has filled, `/send` asks whether to use yours next time. Nothing is kept without your yes, and legal and personal answers change only on the setup page.
 - **What works.** The today page compares which fit, timing, letter and project led to interviews, once there are 10 applications on each side. `uv run autoapply track` shows all the numbers.
 
 ## Accounts on job sites

@@ -15,7 +15,8 @@
       "Bash(uv run autoapply learn keep:*)",
       "Bash(uv run autoapply schedule:*)",
       "Edit(private/settings.json)",
-      "Edit(private/answers.json)"
+      "Edit(private/answers.json)",
+      "Edit(private/learned.json)"
     ],
     "deny": [
       "Read(private/browser/**)",

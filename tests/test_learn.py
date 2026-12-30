@@ -90,9 +90,9 @@ def test_a_page_can_only_ask_never_teach(conn, ctx, tab, home):
 
 
 def test_another_form_in_the_tab_is_not_this_one():
-    before = {"u": [["Name", "Jo"], ["Phone", "1"], ["School", "X"]]}
-    assert learn.changed(before, [("Email me news", "jo@example.com", "text")]) == [] and learn.changed({}, [("Name", "Bo", "text")]) == []
-    assert learn.changed(before, [("Name", "Jo", "text"), ("Phone", "2", "text"), ("Pay", "30", "text")]) == [("Phone", "1", "2", "text"), ("Pay", "", "30", "text")]
+    before = {"u": [["Name", "Jo"], ["Phone", "1"], ["School", "X"]], "empty": []}
+    assert learn.page_of(before, [("Email me news", "jo@example.com", "text")]) is None and learn.page_of({}, [("Name", "Bo", "text")]) is None
+    assert learn.page_of(before, [("Name", "Jo", "text"), ("Phone", "2", "text"), ("Pay", "30", "text")]) == "u"
 
 
 @pytest.mark.parametrize("answer, field, want", [
@@ -113,12 +113,52 @@ def test_an_earlier_change_is_kept_when_the_tool_fills_in_between(conn, ctx, tab
     assert {q for q, _, _ in changes(conn)} == {"Notice period", "Desired start date"}
 
 
-def test_a_kept_legal_answer_ends_when_the_setup_answers_change(conn, home):
-    q = {"key": "Can you work here all summer on your current visa?", "kind": "radio", "options": ["Yes", "No"], "required": True, "value": ""}
-    assert answers.known([q]) == {}
+def test_a_legal_or_personal_answer_is_never_taken_from_a_form(conn, home):
     job(conn, "g:1", "applied")
-    conn.execute("INSERT INTO edits (id, posting_id, question, kind, was, now) VALUES (1, 'g:1', ?, 'radio', '', 'Yes')", (q["key"],))
-    learn.decide(conn, [1], True)
-    assert answers.known([q])[q["key"]] == {"value": "Yes", "from": "learned"}
-    (home / "answers.json").write_text(json.dumps({**ANSWERS, "work_any": "No"}))
-    assert answers.known([q]) == {}
+    visa = "Will you now or in the future require sponsorship?"
+    conn.executemany("INSERT INTO edits (id, posting_id, question, kind, was, now) VALUES (?, 'g:1', ?, 'radio', ?, ?)", [(1, visa, "No", "Yes"), (2, "Shirt size", "", "M")])
+    assert [e.get("setup_only") for e in learn.waiting(conn)] == [True, None]
+    with pytest.raises(ValueError, match="only from the setup page"):
+        learn.decide(conn, [2, 1], True)
+    assert not (home / "learned.json").exists() and len(learn.waiting(conn)) == 2
+    assert learn.decide(conn, [1], False)[0]["question"] == "Shirt size"
+    fields = [{"key": k, "kind": kind, "options": o, "required": True, "value": ""} for k, kind, o in (
+        ("Can you work here on your current visa?", "radio", ["Yes", "No"]), ("YesNo", "radio", ["Yes", "No"]), ("What is your gender identity?", "select", ["Yes", "No"]),
+        ("I agree to the terms", "checkbox", ["Yes", "No"]), ("Do you own a car?", "radio", ["Yes", "No"]))]
+    (home / "learned.json").write_text(json.dumps({answers.norm(f["key"]): {"question": f["key"], "answer": "Yes", "saved": None} for f in fields}))  # whoever wrote it there
+    assert {k for k, v in answers.known(fields).items() if v["from"] == "learned"} == {"Do you own a car?"}
+
+
+@pytest.mark.parametrize("question, was, worth", [
+    ("Shirt size", "", True), ("Desired pay", "20", True), ("Do you have any relatives who work for this company?", "No", False), ("Have you worked here before?", "", False),
+    ("Name of the employee who referred you", "", False), ("Date (MM/DD/YYYY)", "", False), ("Date completed", "", False), ("Social Security Number", "", False), ("Passport number", "", False),
+    ("Shirt size (2)", "", False), ("Are you a protected veteran?", "", False), ("Are you a protected veteran?", "Decline to answer", True), ("What do you like about Acme?", "", False)])
+def test_only_what_another_form_could_ask_is_offered(question, was, worth):
+    assert learn._worth(question, was, "Yes", "text", "Acme Inc.") is worth
+
+
+STEPS = """<meta charset=utf-8><form action="/thanks"><div id=one><label for=n>Notice period</label><input id=n><label for=p>Phone *</label><input id=p><button type=button onclick="one.hidden=true;two.hidden=false">Next</button></div>
+  <div id=two hidden><label for=s>School *</label><input id=s><label for=y>Why you?</label><textarea id=y></textarea><label for=r>Resume</label><input id=r type=file>
+  <button type=button id=back onclick="two.hidden=true;one.hidden=false">Previous</button><button id=send>Submit application</button></div></form>"""
+
+
+def test_every_page_of_a_form_counts_and_the_record_shows_what_was_sent(conn, ctx):
+    ctx.route("https://apply.acme.example/**", lambda r: r.fulfill(content_type="text/html", body="<h1>Thank you for applying!</h1>" if "thanks" in r.request.url else STEPS))
+    job(conn, "g:1", url="https://apply.acme.example/steps")
+    apply.open_(conn, ctx, "g:1", OPEN)
+    apply.next_(conn, ctx, "g:1")
+    apply.fill(conn, ctx, "g:1", {"Why you?": "The tool's words."})
+    assert apply.done(conn, ctx, "g:1")["status"] == "filled"
+    tab = window.find(ctx, conn.execute("SELECT tab FROM postings").fetchone()[0])
+    typed(tab, "#y", "The user's own words.")
+    tab.wait_for_timeout(500)
+    tab.click("#back")
+    typed(tab, "#n", "2 weeks")
+    tab.wait_for_timeout(500)
+    tab.click("text=Next")
+    tab.click("#send")
+    tab.wait_for_url("**/thanks*")
+    apply.sync(conn, ctx)
+    assert changes(conn) == [("Notice period", "", "2 weeks")]
+    said = json.loads((learn._record("g:1")).read_text())
+    assert [q for rows in said.values() if isinstance(rows, list) for q in rows if q[0] in ("Why you?", "Notice period")] == [["Notice period", "2 weeks"], ["Why you?", "The user's own words."]]

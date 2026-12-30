@@ -40,6 +40,19 @@ def test_numbers_and_tools_must_come_from_their_own_entry(check):
     assert check(skills=[{"label": "x", "items": "Python, Kubernetes"}]) == ["skill not in the profile: Kubernetes"]
 
 
+@pytest.mark.parametrize("bullet, why", [
+    ("Built fifteen REST endpoints in FastAPI", "15"), ("Built twenty-five endpoints", "25"), ("Halved the load time", "half"), ("Tripled sign-ups", "tripl"), ("Served millions of riders", "million"),
+    ("Queued jobs with Celery", "Celery"), ("Moved the data to Prisma", "Prisma"), ("Presented at the Moonshot Summit", "Moonshot, Summit")])
+def test_a_number_in_words_and_an_unknown_name_are_claims_too(check, bullet, why):
+    [said] = check(projects=[{"name": "RideBoard", "bullets": [bullet]}])
+    assert why in said
+
+
+@pytest.mark.parametrize("bullet", ["Built fourteen REST endpoints in FastAPI", "Tutored one-on-one", "Wrote APIs in python", "Fixed one of the PRs"])
+def test_what_the_profile_backs_in_other_words_passes(check, bullet):
+    assert check(projects=[{"name": "RideBoard", "bullets": [bullet]}]) == []
+
+
 def test_wording_that_costs_points_is_sent_back(check):
     said = " ".join(check(projects=[{"name": "RideBoard", "bullets": ["Helped with the API", "Built our API"]}]))
     assert "weak opening" in said and "pronouns" in said

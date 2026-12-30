@@ -45,7 +45,7 @@ Show them by what was done. Never name them.
 
 ## Honesty
 
-- A bullet uses only the facts of its own entry in the profile. The code checks every number and every tool. It cannot check roles: write "led" or "alone" only when the profile says so.
+- A bullet uses only the facts of its own entry in the profile. The code checks every number, tool and name, so write them as the profile does. It cannot check roles: write "led" or "alone" only when the profile says so.
 - Use the posting's own word for a skill when the profile shows it. Leave out a skill the user does not have, also when the score asks for it.
 - A missing number is a question for the user, never a guess.
 

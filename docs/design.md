@@ -28,7 +28,7 @@ An internship search is a lot of exact, dull work and a little judgement. The Py
 | Filling can never submit by accident | `forms.press` has a list of allowed buttons; submit events are dropped while filling | `test_press_refuses_on_a_form`, `test_submit_events_are_dropped_only_while_filling` |
 | How far it may go is set by a person | `BY_HAND` settings change only on the setup page | `test_how_far_it_may_go_is_changed_only_on_the_setup_page` |
 | The daily run cannot do what needs a yes | `NEEDS_USER`, checked in the command line and in Claude Code's own rules | `test_the_daily_run_cannot_do_what_needs_the_user` |
-| A resume holds only facts of the profile | `tailor.problems`: numbers per entry, tools overall | `test_numbers_and_tools_must_come_from_their_own_entry` |
+| A resume holds only facts of the profile | `tailor.problems`: numbers per entry, tools and names overall | `test_numbers_and_tools_must_come_from_their_own_entry`, `test_a_number_in_words_and_an_unknown_name_are_claims_too` |
 | No message goes out unapproved or twice | `outreach.approve`, `claim`, `finish` | `test_claim_once_and_only_when_approved` |
 | A legal or voluntary question the user left open stays open | `answers.known` has no default for it, `answers.withheld` refuses an answer from the AI | `test_the_ai_cannot_answer_a_legal_question_the_user_left_open` |
 

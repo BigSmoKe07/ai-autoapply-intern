@@ -8,7 +8,12 @@ import unicodedata
 from autoapply import answers, paths, profile, resume, score, skills
 
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?(?:%|[KMBkmbx](?!\w))?")
-DIGITS = {w: str(i) for i, w in enumerate("one two three four five six seven eight nine ten eleven twelve".split(), 1)}
+ONES = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+SPELLED = re.compile(rf"\b(?:({'|'.join(TENS)})(?:[- ]({'|'.join(ONES[:9])}))?|({'|'.join(ONES[1:])}))\b", re.I)  # "one" alone claims nothing
+AMOUNT = re.compile(r"\b(hundred|thousand|million|billion|dozen|hal[fv]|doubl|tripl|quadrupl|twice)\w*", re.I)
+NAME = re.compile(r"(?<![\w.])(?<![.:!?] )[A-Z][A-Za-z0-9+#]*(?:\.[a-z]+)?")
+COMMON = set("api apis ui ux url urls pdf pdfs csv json html http https cli id ids pr prs qa".split())  # not a claim about anyone
 WEAK = re.compile(r"(worked (on|with)|helped|assisted|participated|responsible for|involved in|tasked with)\b", re.I)
 PRONOUN = re.compile(r"\b(I|[Mm]y|[Oo]ur|[Tt]heir|[Hh]is|[Hh]er|[Ww]e)\b")
 COVER_WORDS = 150
@@ -24,9 +29,24 @@ def file_name(name, kind="Resume"):
     return "_".join(re.findall(r"[A-Za-z0-9'-]+", plain) or ["My"]) + f"_{kind}.pdf"
 
 
+def _digits(m):
+    ten, one, small = (x and x.lower() for x in m.groups())
+    return str(ONES.index(small) + 1 if small else 20 + 10 * TENS.index(ten) + (ONES.index(one) + 1 if one else 0))
+
+
 def _numbers(text):
-    text = re.sub(r"\b(" + "|".join(DIGITS) + r")\b", lambda m: DIGITS[m.group().lower()], text, flags=re.I)
-    return {n.rstrip(",").replace(",", "").lower() for n in NUMBER.findall(text)}
+    """Every number and amount in a text, "fifteen" as 15 and "halved" as half."""
+    found = {n.rstrip(",").replace(",", "").lower() for n in NUMBER.findall(SPELLED.sub(_digits, text))}
+    return found | {{"halv": "half", "twice": "doubl"}.get(w.lower(), w.lower()) for w in AMOUNT.findall(text)}
+
+
+def _strangers(bullet, facts):
+    """Tools the profile never mentions, and any other name in the bullet that it does not hold."""
+    low, have = facts.casefold(), skills.find(facts)
+
+    def known(word):  # as written, as a plural, or as another spelling of a skill
+        return word.casefold() in COMMON or re.search(rf"(?<!\w){re.escape(word.casefold().rstrip('s'))}s?(?!\w)", low) or skills.find(word) & have
+    return sorted({w for w in NAME.findall(bullet.partition(" ")[2]) if not known(w)} | set(skills.unknown(bullet, facts)))
 
 
 def _own(entry):
@@ -72,8 +92,8 @@ def problems(choice, p, facts):
                 extra = sorted(_numbers(b) - _numbers(own))
                 if extra:
                     out.append(f"{c[key]}: {', '.join(extra)} is not in its facts: {b}")
-                if skills.unknown(b, facts):
-                    out.append(f"{c[key]}: not in the profile: {', '.join(skills.unknown(b, facts))}: {b}")
+                if _strangers(b, facts):
+                    out.append(f"{c[key]}: not in the profile: {', '.join(_strangers(b, facts))}: {b}")
                 if WEAK.match(b.strip()):
                     out.append(f"{c[key]}: weak opening, start with what was done: {b}")
                 if PRONOUN.search(b):

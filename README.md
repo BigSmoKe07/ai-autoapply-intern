@@ -50,7 +50,7 @@ This part needs no AI and no setup, and the file stays on your computer. `uv run
 
 60 points are for the bullets, 15 for keywords and skills, 25 for the form of the page. The keywords of the 16 roles were counted in live postings in December 2026. The score is this tool's own; other checkers count differently.
 
-A resume it builds holds only facts you gave. A number or a tool that is not in your profile is refused. [This example](docs/resume.png) belongs to an invented student.
+A resume it builds holds only facts you gave. A number, a tool or a name that is not in your profile is refused. [This example](docs/resume.png) belongs to an invented student.
 
 ## Who presses Submit
 

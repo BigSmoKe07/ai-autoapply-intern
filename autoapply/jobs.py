@@ -213,7 +213,7 @@ def read(conn, ctx, st, id):
         page.wait_for_timeout(4000)
         if codes and codes[-1] >= 400:  # the last one, because a browser check answers 403 first and then lets the page through
             raise ValueError(f"the page answers {codes[-1]}, so there is no posting to read; leave the job for another day")
-        shown = [page.main_frame, *(f for f in page.frames if boards.board(f.url))]  # many companies show the job in their board's frame
+        shown = [page.main_frame, *(f for f in page.frames if f != page.main_frame and boards.board(f.url))]  # many companies show the job in their board's frame
         text, warnings = filters.sanitize("\n".join(f.evaluate("document.body.innerText") for f in shown))
     finally:
         page.close()

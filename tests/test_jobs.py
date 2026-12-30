@@ -111,6 +111,9 @@ def test_a_job_shown_in_the_boards_frame_is_read(conn, st, ctx):
     add(conn, {**st, "status": "student"}, post("list:1", url="https://acme.test/jobs?gh_jid=1", text=""))
     got = jobs.read(conn, ctx, {**st, "status": "student"}, "list:1")
     assert got["text"].split() == "Jobs at Acme U.S. citizenship is required.".split() and got["status"] == "dropped"
+    pages[GH] = "<p>Once.</p>"  # the board's own page
+    add(conn, st, post("greenhouse:123", "Data Intern", text=""))
+    assert jobs.read(conn, ctx, st, "greenhouse:123")["text"].strip() == "Once."
 
 
 def test_a_lists_short_link_becomes_the_employers(conn, st, monkeypatch):

@@ -26,6 +26,7 @@ _VET_NO = re.compile(r"^no\b|(am|was) not a|not a (protected )?veteran|never ser
 _VET_YES = re.compile(r"^yes\b|identify as one or more|^i am a|^i'm a", re.I)
 _HERE = re.compile(r"\b(for|with|by) us\b|\bour (company|organi[sz]ation|team)\b|\bthis (company|organi[sz]ation|employer)\b|\b(employee|intern) (of|at) (the|this|our) company\b|\bworked here\b")
 _ELSEWHERE = re.compile(r"\b(canada|united kingdom|uk|germany|india|ireland|singapore|australia|france|netherlands|switzerland|japan|mexico|brazil|poland|spain|israel|china|sweden)\b")
+_NAMED = re.compile(r"\b(f-?1|cpt|opt)\b")  # calls a student's own work permission a kind of sponsorship
 _US = re.compile(r"\b(us|usa|united states)\b")
 
 # Asks for more than a known answer: "If yes, which visa?"
@@ -82,10 +83,10 @@ RULES = [(i, re.compile(a), re.compile(b) if b else None) for i, a, b in (
     ("interview_language", r"language.*(interview|coding (test|challenge|assessment))|(interview|coding (test|challenge)).*language", None),
     ("hear", r"how did you.{0,25}(hear|learn|find|discover|come across)|where did you.{0,20}(hear|learn|find|see)|heard? about (us|this|the)|^(referral |application |job )?source$", None),
     ("hispanic", r"hispanic|latin[oax]", r"\brace\b|racial|ethnicity\b.*select|black|white|asian"),
-    ("race", r"\brace\b|racial|ethnic", None),
+    ("race", r"\brace\b(?! condition)|racial|ethnic", None),
     ("lgbtq", r"lgbt|queer", None),
     ("transgender", r"transgender", None),
-    ("orientation", r"sexual orientation|orientation", None),
+    ("orientation", r"sexual orientation|^(your )?orientation$", None),
     ("pronouns", r"pronouns?\b", None),
     ("gender", r"gender|\bsex\b", None),
     ("veteran", r"veteran|armed forces|military (service|status)", None),
@@ -123,6 +124,28 @@ def rule(label):
     if not t or _DETAIL.search(t):
         return None
     return next((i for i, a, b in RULES if a.search(t) and not (b and b.search(t))), None) or None
+
+
+# Legal and voluntary questions: only the user's own saved answer counts, never what an AI concludes from other facts.
+_OWN = {"sanctioned", "us_person", "clearance", "work_without", "sponsor", "sponsor_named", "work_any", "work_now", "adult", "background_check", "drug_test", "noncompete", "relatives",
+        "hispanic", "race", "transgender", "orientation", "pronouns", "gender", "veteran", "disability"}
+_TOPICS = [(re.compile(p), ids) for p, ids in (
+    (r"sponsor|\bvisas?\b|immigration|(authori[sz]\w*|eligib\w*|right|permi\w+) to (legally |lawfully )?work|work (authori[sz]ation|permit|eligibility)|citizen|permanent resident|green card|\bus person\b|export control",
+     ("work_now", "sponsor", "sponsor_named", "work_without", "work_any", "us_person")),
+    (r"clearance", ("clearance",)), (r"convict|felon|criminal|misdemeanou?r|\barrest", ()), (r"\brace\b(?! condition)|racial|ethnic", ("race",)), (r"gender|\bsex\b", ("gender",)),
+    (r"disabilit", ("disability",)), (r"veteran", ("veteran",)), (r"hispanic|latin[oax]\b", ("hispanic",)), (r"sexual orientation|lgbt", ("orientation",)), (r"pronouns?\b", ("pronouns",)))]
+
+
+def withheld(label, a):
+    """True for a legal or voluntary question the user has not answered at setup: then it is theirs alone."""
+    i, t = rule(label), norm(label)
+    if i == "sponsor" and _NAMED.search(t):
+        i = "sponsor_named"
+    if i == "work_whole":
+        i = "work_without"
+    if i in _OWN:
+        return not a.get(i)
+    return any(p.search(t) and not any(a.get(x) for x in ids) for p, ids in _TOPICS)
 
 
 def load():
@@ -214,7 +237,7 @@ def _answer(i, field, a, st, profile, job):
     if i in ("work_now", "work_any", "work_without", "work_whole") and (_ELSEWHERE.search(t) or _US.search(t) and st["where"] != "United States"):
         return None
     if i == "sponsor":
-        if re.search(r"\b(f-?1|cpt|opt)\b", t):
+        if _NAMED.search(t):
             return get("sponsor_named")
         later = "future" in t or "someday" in t or "any time" in t
         return get("sponsor") if get("sponsor") == "No" or later else None  # "do you need it now?" differs from "ever"

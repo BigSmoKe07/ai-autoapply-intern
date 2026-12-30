@@ -148,7 +148,10 @@ def fill(conn, ctx, id, given):
     page = _tab(conn, ctx, id)
     conn.execute("UPDATE postings SET approved=NULL WHERE id=?", (id,))
     conn.commit()
-    out = forms.fill(page, given, {} if workday.step(page) else tailor.files(id))
+    saved = answers.load()
+    own = {k: "a legal or personal question without a saved answer; the user answers it, in the tab or on the setup page" for k in given if answers.withheld(k, saved)}
+    out = forms.fill(page, {k: v for k, v in given.items() if k not in own}, {} if workday.step(page) else tailor.files(id))
+    out["failed"] = {**out["failed"], **own}
     _note_answers(page, id)
     return {"id": id, **out}
 

@@ -30,7 +30,7 @@ An internship search is a lot of exact, dull work and a little judgement. The Py
 | The daily run cannot do what needs a yes | `NEEDS_USER`, checked in the command line and in Claude Code's own rules | `test_the_daily_run_cannot_do_what_needs_the_user` |
 | A resume holds only facts of the profile | `tailor.problems`: numbers per entry, tools overall | `test_numbers_and_tools_must_come_from_their_own_entry` |
 | No message goes out unapproved or twice | `outreach.approve`, `claim`, `finish` | `test_claim_once_and_only_when_approved` |
-| A legal question nobody answered stays open | `answers.known` has no defaults for them | `test_what_a_user_never_answered_is_never_assumed` |
+| A legal or voluntary question the user left open stays open | `answers.known` has no default for it, `answers.withheld` refuses an answer from the AI | `test_the_ai_cannot_answer_a_legal_question_the_user_left_open` |
 
 What the code cannot check: whether "led" is true, and whether a free-text answer is good. The rules in `rules/` ask the agent to take these from the profile; the user reads them.
 

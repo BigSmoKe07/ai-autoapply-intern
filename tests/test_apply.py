@@ -51,6 +51,27 @@ def test_open_fill_done(conn, ctx):
     assert ["Why us?", "x"] in next(iter(kept.values())) and (tailor.out_dir("g:1") / "form.png").exists()
 
 
+def test_the_ai_cannot_answer_a_legal_question_the_user_left_open(conn, ctx, home):
+    saved = json.loads((home / "answers.json").read_text())
+    (home / "answers.json").write_text(json.dumps({k: v for k, v in saved.items() if k not in ("work_now", "sponsor", "sponsor_named", "work_without", "us_person")}))
+    job(conn, "g:1")
+    apply.open_(conn, ctx, "g:1", OPEN)
+    out = apply.fill(conn, ctx, "g:1", {"Need a visa?": "No", "Why us?": "x"})
+    assert "the user answers it" in out["failed"]["Need a visa?"] and "Need a visa?" in apply.done(conn, ctx, "g:1")["note"]
+    assert not ctx.pages[-1].evaluate("document.querySelectorAll('[name=v]:checked').length")
+
+
+def test_a_place_for_a_letter_is_shown_until_there_is_one(conn, ctx):
+    page = ctx.new_page()
+    page.set_content("<label for=a>Why us?</label><input id=a><label for=c>Cover letter</label><input id=c type=file>")
+    job(conn, "g:1", tab=window.tab_id(page))
+    r = conn.execute("SELECT * FROM postings").fetchone()
+    assert [q["key"] for q in apply._auto(page, r)["left"]] == ["Why us?", "Cover Letter"]
+    (tailor.out_dir("g:1") / "Jordan_Rivera_Cover_Letter.pdf").write_text("x")
+    apply.fill(conn, ctx, "g:1", {})
+    assert [q["key"] for q in apply._auto(page, r)["left"]] == ["Why us?"] and page.evaluate("c.files[0].name") == "Jordan_Rivera_Cover_Letter.pdf"
+
+
 def test_open_refuses_a_job_without_a_resume_and_marks_closed_ones(conn, ctx):
     job(conn, "g:1", "picked")
     (tailor.out_dir("g:1") / "Jordan_Rivera_Resume.pdf").unlink()

@@ -60,6 +60,24 @@ def test_legal_questions_are_answered_only_when_the_same_question_was(label, sav
     assert ask(label, YN, **saved) == want
 
 
+@pytest.mark.parametrize("label, id", [
+    ("Will you now or in the future require visa sponsorship?", "sponsor"), ("Will you require sponsorship, for example F-1 OPT?", "sponsor_named"), ("Are you legally authorized to work in the United States?", "work_now"),
+    ("Will you be authorized to work for the full duration of the internship?", "work_without"), ("Are you a U.S. citizen, national, permanent resident, refugee or asylee?", "us_person"),
+    ("Do you hold an active security clearance?", "clearance"), ("Gender", "gender"), ("Race", "race"), ("Veteran status", "veteran"), ("Do you have a disability?", "disability"), ("Pronouns", "pronouns")])
+def test_a_legal_or_personal_question_is_the_users_until_it_is_answered(label, id):
+    assert answers.withheld(label, {**ANSWERS, id: ""}) and not answers.withheld(label, {**ANSWERS, id: "No"})
+
+
+def test_only_legal_and_personal_questions_are_withheld():
+    for label in ("Have you ever been convicted of a felony?", "Do you have a criminal record?"):  # setup never asks this
+        assert answers.withheld(label, ANSWERS)
+    for label in ("Why us?", "How would you find a race condition?", "Can you attend orientation on June 1?", "What is your major?", "School"):
+        assert not answers.withheld(label, {})
+    assert ask("How would you find a race condition?") is None and ask("Can you attend orientation on June 1?", orientation="Bisexual") is None
+    asked = {q["id"] for g in paths.data("questions.json") for q in g["questions"]}
+    assert answers._OWN <= asked and {i for _, ids in answers._TOPICS for i in ids} <= asked
+
+
 def test_no_never_picks_an_option_that_only_holds_the_word():
     assert answers.fit(["No, but I will in the future", "Yes"], "Yes") == "Yes"
     assert answers.fit(["No, but yes in the future", "I am not sure"], "Yes") is None

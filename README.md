@@ -141,6 +141,12 @@ Your data is in `private/`, which git ignores. Passwords and keys are in your sy
 
 It was tried by hand on macOS only. The tests also run on Linux and Windows. Making accounts and 1Password were tried on stand-ins, not yet with a real employer or vault.
 
+## Support
+
+It is free. If it helped you find an internship, you can buy me a coffee.
+
+[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/bigsmoke07)
+
 ## Change it
 
 [docs/design.md](docs/design.md) says how it works and which code holds which promise. `uv run pytest` and `uv run ruff check` must pass. Never put a real person's data in a test or an issue.

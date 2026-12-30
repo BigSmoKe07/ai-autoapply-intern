@@ -79,6 +79,8 @@ def _note_answers(page, id):
                 now.append([k, Path(f).name])
                 here.add(k)
         if not step:  # some forms show one page after the other at the same address
+            names = {Path(f).name for f in tailor.files(id).values()}
+            asks = lambda k: [key for key, v in kept[k] if v not in names] or [key for key, _ in kept[k]]  # a hidden box for the resume can be on every page
             seen = [k for k in kept if k == at or k.startswith(f"{at} #")]
             at = next((k for k in seen if 2 * sum(key in here for key, _ in kept[k]) >= len(kept[k])), f"{at} #{len(seen) + 1}" if seen else at)
     kept[at] = now

@@ -205,6 +205,17 @@ def test_every_page_at_one_address_is_kept(conn, ctx):
     assert list(apply.review(conn, ctx, "g:1")["answers"].values()) == [[["Why us?", "The arms."]], [["Which team?", "Arms"]]]
 
 
+def test_every_page_is_kept_when_each_has_the_box_for_the_resume(conn, ctx):
+    page, box = ctx.new_page(), "<label for=r>Resume</label><input id=r type=file>"
+    page.set_content(f"<label for=a>Why us?</label><input id=a>{box}")
+    job(conn, "g:1", "filled", tab=window.tab_id(page))
+    apply.fill(conn, ctx, "g:1", {"Why us?": "The robots."})
+    page.set_content(f"<label for=a>Which team?</label><input id=a>{box}")
+    apply.fill(conn, ctx, "g:1", {"Which team?": "Arms"})
+    pdf = ["Resume", "Jordan_Rivera_Resume.pdf"]
+    assert list(apply.review(conn, ctx, "g:1")["answers"].values()) == [[["Why us?", "The robots."], pdf], [["Which team?", "Arms"], pdf]]
+
+
 def test_submit_is_pressed_once_and_an_unclear_end_is_the_users(conn, ctx):
     settings.save({"submit": "auto"})
     page = filled(conn, ctx, after="")

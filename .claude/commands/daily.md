@@ -13,7 +13,7 @@ First read `private/memory.md`, `private/profile.md`, `private/answers.json`, `a
 
 1. `aa sync`. For each job under `gone` (its tab was closed) that is not `check_first` yet, look in the user's mail, when it is connected, for a confirmation from that company. Found: `aa mark '<id>' applied`. Else: `aa mark '<id>' check_first --note "The tab was closed. Did you submit this?"`; never fill it again. Finish the jobs under `unfinished` in steps 4 and 5.
 2. Jobs that wait for an answer the files now have: `aa form fields`, `aa form fill`, `aa form done`.
-3. `aa contact open` lists people who were written to. Mail from one of them that is not automatic: `aa contact replied <id>`. Never answer mail. An invitation to an interview or a refusal from a company: `aa mark '<id>' interview` or `rejected`.
+3. `aa contact open` lists people who were written to. Mail from one of them that is not automatic: `aa contact replied <id>`. Never answer mail. An invitation to an interview or a refusal from a company: `aa mark '<id>' interview` or `rejected`; `aa track` lists the ids.
 
 ## 2. Find
 

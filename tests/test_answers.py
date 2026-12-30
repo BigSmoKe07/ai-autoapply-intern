@@ -167,6 +167,12 @@ def test_a_question_that_asks_for_several_things_is_not_half_answered():
     assert ask("Undergraduate GPA") == ask("GPA") and ask("What is your undergraduate major?") == ask("Major")
 
 
+def test_an_office_question_that_pays_no_move_needs_a_yes_to_that_too():
+    for label in ("We are hybrid, in-office twice a week. Candidates must be local or able to relocate independently - relocation assistance is not provided. Can you meet this requirement?",
+                  "This role is on site and we offer no relocation assistance. Can you work on site?"):
+        assert [ask(label, YN, relocate="Yes", onsite="Yes", relocate_cost=c) for c in ("Yes", "No", "")] == ["Yes", "No", None], label
+
+
 def test_dates_addresses_and_sources_as_the_form_wants_them():
     assert ask("What is your expected graduation date (MM/YYYY)?") == "05/2029" and ask("Start date (MM/DD/YYYY)") == "06/01/2027"
     assert ask("Earliest start date", ["YYYY-MM-DD"], "text") == "2027-06-01" and ask("Graduation date", ["YYYY-MM"], "text") == "2029-05"

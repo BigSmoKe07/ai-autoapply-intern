@@ -42,6 +42,8 @@ _DATE = re.compile(r"\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May(?! 
 _NOT_HEARD = re.compile(r"universit|college|(?<!non-)campus|school|handshake|alumni|career (?:fair|cent)", re.I)  # no job comes from there
 _CHOICES = ("radio", "select", "buttons", "checkbox", "listbox", "combobox", "prompt", "select2")
 
+_OWN_COST = (r"relocat.*(own (expense|cost)|without (relocation )?assistance)|(own (expense|cost)|without (relocation )?assistance).*relocat|\b(not|no|without)\b[^.?]*relocation (assistance|support|stipend|package)"
+             r"|relocation (assistance|support|stipend|package)[^.?]*\bnot\b|relocate (independently|on your own|yourself)|own housing")
 # First match wins, so the narrow ones come first. (question id, the label holds this, but not this). Legal questions are in legal.py.
 RULES = [(i, re.compile(a), re.compile(b) if b else None) for i, a, b in (
     ("sms", r"\bsms\b|text messag|whatsapp", None),
@@ -56,7 +58,7 @@ RULES = [(i, re.compile(a), re.compile(b) if b else None) for i, a, b in (
     ("place_time", r"(on-?\s?site|in[- ]person|in (the|our|an) .{0,40}office|in office|office).*(duration|entire|full summer|weeks)|(duration|entire).*(on-?\s?site|in[- ]person|office)", r"which|select|preferred|preference"),
     ("onsite", r"on-?\s?site|in[- ]person|in[- ]office|(from|in|at) (the|our|an) .{0,40}office|office .{0,30}(days|x) ?(a|per|/)? ?week|(days|x) ?(a|per|/) ?week.{0,60}office|office (location|setting)|hybrid|commute|work location",
      r"which|select|prefer|remote or|describe|accommodat|have .{0,20}housing|commutable|commuting distance|\blocal to\b"),
-    ("relocate_cost", r"relocat.*(own (expense|cost)|without (relocation )?assistance)|(own (expense|cost)|without (relocation )?assistance).*relocat|\b(not|no|without)\b[^.?]*relocation (assistance|support|stipend|package)|own housing", None),
+    ("relocate_cost", _OWN_COST, None),
     ("relocate", r"relocat", r"which|select|please indicate|assistance\?"),
     ("full_term", r"(entire|full|whole|complete).{0,25}(duration|term|summer|internship|program)|(10|11|12|13|14|16)[- ]week", r"full[- ]time (position|role|job|offer|employment|opportunit)|graduat|previously|experience|completed"),
     ("convert", r"(full[- ]time|permanent).*(after|following|upon|within).*(intern|graduat)|return offer", None),
@@ -285,11 +287,12 @@ def _answer(i, field, a, st, profile, job):
         return None  # other dates than the user gave
     if i in ("place_time", "onsite", "relocate") and (filters.outside(t, st["where"]) or filters.elsewhere((job or {}).get("location") or "", st["where"])):
         return None  # asked about moving, not about moving abroad
+    cost = [get("relocate_cost")] if re.search(_OWN_COST, t) else []  # "on site, and we pay no relocation"
     if i == "place_time":
-        return _yes_all(get("full_term"), get("onsite"), get("relocate"))
+        return _yes_all(get("full_term"), get("onsite"), get("relocate"), *cost)
     if i == "onsite":
         here = get("city") and a["city"].lower() in t
-        return _yes_all(get("onsite"), "Yes" if here else get("relocate"))
+        return _yes_all(get("onsite"), *(["Yes"] if here else [get("relocate"), *cost]))
     if i == "relocate" and re.search(r"days (a|per) week|on-?\s?site|office", t):
         return _yes_all(get("relocate"), get("onsite"))
     if i == "race" and get("hispanic") == "Yes" and any(re.match(r"hispanic", o, re.I) for o in options):

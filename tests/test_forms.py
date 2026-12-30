@@ -118,7 +118,7 @@ def test_posting_page_opens_the_form_but_never_submits(page):
     assert page.url.endswith("form.html")
 
 
-@pytest.mark.parametrize("site, pressed", [("https://acme.icims.com", True), (SITE, False), ("https://icims.com.evil.test", False)])
+@pytest.mark.parametrize("site, pressed", [("https://acme.icims.com", True), ("https://ats.rippling.com", True), (SITE, False), ("https://icims.com.evil.test", False)])
 def test_apply_is_pressed_only_where_it_opens_a_form(page, site, pressed):
     """Elsewhere one press may send a stored profile."""
     page.route("**/*", lambda r: r.fulfill(content_type="text/html", body="<h1>Intern</h1><button onclick=\"document.body.innerHTML='<label>Name<input></label>'\">Apply now</button>"))

@@ -16,10 +16,10 @@ ALLOWED = {"next", "continue", "save and continue", "save & continue", "create a
            "create an account", "expand all sections", "save", "remove",  # SuccessFactors: Save keeps a draft, Remove drops one entry
            "upload", "attach", "select files", "accept all", "accept cookies", "accept all cookies", "reject all", "decline",
            "close", "apply manually", "sign in with email"}
-OPENERS = {"apply", "apply now", "apply for this job", "apply for this position", "apply to this job", "i'm interested", "i’m interested"}
+OPENERS = {"apply", "apply now", "apply for this job", "apply for this position", "apply to this job", "apply to position", "i'm interested", "i’m interested"}
 ATS_HOSTS = ("greenhouse.io", "lever.co", "ashbyhq.com")
 # where Apply opens a form. Anywhere else it may send a stored profile at once, so there the user presses it
-APPLY_OPENS = (*ATS_HOSTS, "smartrecruiters.com", "myworkdayjobs.com", "myworkdaysite.com", "successfactors.com", "successfactors.eu", "sapsf.com", "sapsf.eu", "oraclecloud.com", "avature.net", "icims.com", "workable.com", "jobvite.com", "bamboohr.com", "taleo.net")
+APPLY_OPENS = (*ATS_HOSTS, "smartrecruiters.com", "myworkdayjobs.com", "myworkdaysite.com", "successfactors.com", "successfactors.eu", "sapsf.com", "sapsf.eu", "oraclecloud.com", "avature.net", "icims.com", "workable.com", "jobvite.com", "bamboohr.com", "taleo.net", "rippling.com")
 PASSES = 3
 # Workday shows picked items as options too; those are not choices
 NOT = ":not(.select2-selection__choice):not(.select2-results__message):not(.loading-results):not(.select2-results__option--load-more):visible"  # "No results found", "Searching…"

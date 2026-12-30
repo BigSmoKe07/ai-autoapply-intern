@@ -101,7 +101,7 @@ Your data is in `private/`, which git ignores. Passwords and keys are in your sy
 ## What it does not do
 
 - LinkedIn Easy Apply, Handshake and Indeed.
-- Sign in for you. On Workday it makes the account itself; elsewhere you sign in and it fills the rest.
+- Sign in for you, or press Apply on a site it does not know. On Workday it makes the account itself; elsewhere you do this and it fills the rest.
 - Check work permission outside the US.
 - Get everything right. Read what goes out in your name.
 

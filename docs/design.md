@@ -25,7 +25,7 @@ An internship search is a lot of exact, dull work and a little judgement. The Py
 | Nothing is submitted unless the user's setting allows it | `apply.submit` | `test_by_default_only_the_user_submits` |
 | With "ask", exactly the answers and files that were reviewed go out | `apply.review`, `approve`: a code over all of them | `test_submit_needs_a_yes_to_exactly_these_answers`, `test_a_new_resume_takes_the_yes_back` |
 | Submit is pressed at most once for a job | `submitted_at` is written before the click | `test_submit_is_pressed_once_and_an_unclear_end_is_the_users` |
-| Filling can never submit by accident | `forms.press` has a list of allowed buttons; submit events are dropped while filling | `test_press_refuses_on_a_form`, `test_submit_events_are_dropped_only_while_filling` |
+| Filling can never submit by accident | `forms.press` has a list of allowed buttons, and Apply only on sites where it opens a form; submit events are dropped while filling | `test_press_refuses_on_a_form`, `test_apply_is_pressed_only_where_it_opens_a_form`, `test_submit_events_are_dropped_only_while_filling` |
 | How far it may go is set by a person | `BY_HAND` settings change only on the setup page | `test_how_far_it_may_go_is_changed_only_on_the_setup_page` |
 | The daily run cannot do what needs a yes | `NEEDS_USER`, checked in the command line and in Claude Code's own rules | `test_the_daily_run_cannot_do_what_needs_the_user` |
 | A resume holds only facts of the profile | `tailor.problems`: numbers per entry, tools and names overall | `test_numbers_and_tools_must_come_from_their_own_entry`, `test_a_number_in_words_and_an_unknown_name_are_claims_too` |

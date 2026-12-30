@@ -5,6 +5,7 @@ import pytest
 from autoapply import forms
 
 PAGES = (Path(__file__).parent / "pages").as_uri()
+SITE = "https://careers.acme.test"
 
 
 @pytest.fixture
@@ -63,15 +64,25 @@ def test_submit_events_are_dropped_only_while_filling(form):
     assert form.evaluate("window.sent") == 1
 
 
-def test_posting_page_opens_the_form_but_never_submits(browser):
-    page = browser.new_page()
-    page.goto(f"{PAGES}/posting.html")
+def test_posting_page_opens_the_form_but_never_submits(page):
+    page.route(f"{SITE}/**", lambda r: r.fulfill(path=Path(__file__).parent / "pages" / r.request.url.rsplit("/", 1)[1]))
+    page.goto(f"{SITE}/posting.html")
     for el in ("#sub", "#fin", "#blank"):
         with pytest.raises(forms.Refused):
             forms.press(page, page.locator(el))
     forms.press(page, page.locator("#next"))
-    assert forms.open_form(page, f"{PAGES}/posting.html") is True
+    assert forms.open_form(page, f"{SITE}/posting.html") is True
     assert page.url.endswith("form.html")
+
+
+@pytest.mark.parametrize("site, pressed", [("https://acme.icims.com", True), (SITE, False), ("https://icims.com.evil.test", False)])
+def test_apply_is_pressed_only_where_it_opens_a_form(page, site, pressed):
+    """Elsewhere one press may send a stored profile."""
+    page.route("**/*", lambda r: r.fulfill(content_type="text/html", body="<h1>Intern</h1><button onclick=\"document.body.innerHTML='<label>Name<input></label>'\">Apply now</button>"))
+    assert forms.open_form(page, f"{site}/jobs/1") is pressed and page.locator("button").count() == (not pressed)
+    if not pressed:
+        with pytest.raises(forms.Refused):
+            forms.press(page, page.locator("button"))
 
 
 def test_match_prefers_whole_words():

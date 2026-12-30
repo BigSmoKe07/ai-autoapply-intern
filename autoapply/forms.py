@@ -5,6 +5,7 @@ import re
 import unicodedata
 from collections import Counter
 from contextlib import contextmanager
+from urllib.parse import urlparse
 
 from playwright.sync_api import TimeoutError
 
@@ -15,6 +16,8 @@ ALLOWED = {"next", "continue", "save and continue", "save & continue", "create a
            "close", "apply manually", "sign in with email"}
 OPENERS = {"apply", "apply now", "apply for this job", "apply for this position", "apply to this job", "i'm interested", "i’m interested"}
 ATS_HOSTS = ("greenhouse.io", "lever.co", "ashbyhq.com")
+# where Apply opens a form. Anywhere else it may send a stored profile at once, so there the user presses it
+APPLY_OPENS = (*ATS_HOSTS, "smartrecruiters.com", "myworkdayjobs.com", "myworkdaysite.com", "successfactors.com", "successfactors.eu", "sapsf.com", "sapsf.eu", "oraclecloud.com", "avature.net", "icims.com", "workable.com", "jobvite.com", "bamboohr.com", "taleo.net")
 PASSES = 3
 # Workday shows picked items as options too; those are not choices
 NOT = ":not(.select2-selection__choice):not(.select2-results__message):not(.loading-results):not(.select2-results__option--load-more):visible"  # "No results found", "Searching…"
@@ -579,10 +582,15 @@ PRIVACY = """e => !!document.querySelector('#fbclc_createAccountButton') && !doc
 JOB_LINK = "e => e.tagName === 'A' && /^\\/talentcommunity\\/apply\\/\\d+\\//.test(e.getAttribute('href') || '')"
 
 
+def _at(page, hosts):
+    host = urlparse(page.url).hostname or ""
+    return any(host == h or host.endswith(f".{h}") for h in hosts)
+
+
 def press(page, locator):
     """The only way this project clicks a button or link while filling. A Submit button is never on the allowed list."""
     label = label_of(locator)
-    if label in OPENERS and not has_form(page) and not locator.evaluate(IN_FORM):
+    if label in OPENERS and _at(page, APPLY_OPENS) and not has_form(page) and not locator.evaluate(IN_FORM):
         with _no_submit(page):
             locator.click()
             page.wait_for_timeout(500)
@@ -654,10 +662,12 @@ def open_form(page, url):
             for b in page.get_by_role(role, name=re.compile(r"^\s*(apply\b|i['’]m interested)", re.I)).all():
                 if b.is_visible() and label_of(b) in OPENERS:
                     href = b.evaluate("e => e.href || ''")
-                    if role == "link" and href.startswith("https://"):
+                    if href.startswith("https://"):
                         page.goto(href, wait_until="domcontentloaded")  # a click could open another tab
-                    else:
+                    elif _at(page, APPLY_OPENS):
                         press(page, b)
+                    else:
+                        return False
                     page.wait_for_timeout(4000)
                     return has_form(page)
     return has_form(page)

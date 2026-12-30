@@ -139,7 +139,7 @@ def open_(conn, ctx, id, details=boards.details):
         if got not in ("ok", "guest"):
             return mark(conn, id, "needs_you", WHY[got])
     elif not forms.open_form(page, r["url"]):
-        return mark(conn, id, "needs_you", "no form found on the page; it may need a sign-in")
+        return mark(conn, id, "needs_you", "no form found on the page; it may need a sign-in, or you to press Apply")
     return {"id": id, "status": "open", "url": page.url, **_page(page, r)}
 
 

@@ -138,9 +138,12 @@ function draw() {
   count();
 }
 $('#finish').onclick = async () => {
-  clearTimeout(timer); const now = waiting; waiting = {answers: {}, settings: {}}; await busy;
+  clearTimeout(timer); await send();
+  if (Object.keys({...waiting.answers, ...waiting.settings}).length) return;  // send() put them back and said why
+  const bad = $('.warn');
+  if (bad) { bad.scrollIntoView({block: 'center'}); say('The marked answers are not saved yet'); return; }
   try {
-    const r = await call('/finish', JSON.stringify(now));
+    const r = await call('/finish', '{}');
     mark(r.wrong, Object.keys(r.wrong));
     if (r.open.length || Object.keys(r.wrong).length) {
       const id = Object.keys(r.wrong)[0] || r.open[0][0];

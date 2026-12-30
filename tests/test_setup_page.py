@@ -34,7 +34,7 @@ def server(tmp_path, monkeypatch):
         r = c.getresponse()
         text = r.read()
         return r.status, json.loads(text) if "json" in r.headers["Content-Type"] else text.decode()
-    call.out, call.thread, call.key = out, t, key
+    call.out, call.thread, call.key, call.url = out, t, key, f"http://127.0.0.1:{port}/?k={key}"
     yield call
     if t.is_alive():
         call("POST", "/finish", {"answers": NEEDED, "settings": {"level": "bachelor"}})
@@ -66,6 +66,17 @@ def test_answers_are_checked_saved_and_finish_waits_for_the_needed_ones(server):
     assert server.out["finished"] and server.out["still_open"] == [] and server.out["profile"] is False
     kept = answers.load()
     assert kept["race"] == "Decline to answer" and "work_now" not in kept  # what the page showed is kept; a legal question nobody answered is not
+
+
+def test_finish_waits_for_an_answer_that_was_not_saved(server, page):
+    page.goto(server.url)
+    page.fill("#q-email", "nonsense")
+    page.click("#finish")  # before the page has saved it by itself
+    page.get_by_text("The marked answers are not saved yet").wait_for(timeout=5000)
+    page.fill("#q-email", "jordan.rivera@example.edu")
+    page.click("#finish")
+    page.get_by_text("Still needed: First name").wait_for(timeout=5000)
+    assert answers.load()["email"] == "jordan.rivera@example.edu" and server.thread.is_alive()
 
 
 def test_a_resume_is_scored_and_fills_the_boxes(server):

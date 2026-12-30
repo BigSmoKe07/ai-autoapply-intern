@@ -29,6 +29,9 @@ def bank():
     return groups
 
 
+_ONE = threading.Lock()
+
+
 def _first():
     """The answers the page shows before the user touches it."""
     return {id: q["default"] for id, q in answers.questions().items() if q.get("default") and q.get("to") != "settings"}
@@ -150,6 +153,7 @@ def run(open_browser=True, idle=IDLE):
             if not self._allowed() or size > MAX_BODY:
                 return self._send(403, {"error": "refused"})
             body, path = self.rfile.read(size), urlparse(self.path).path
+            _ONE.acquire()  # two tabs may save at once, and both read the file before they write it
             try:
                 if path == "/resume":
                     out = take_resume(body, (self.headers.get("X-Name") or "resume.pdf").replace("/", "_"))
@@ -164,6 +168,8 @@ def run(open_browser=True, idle=IDLE):
                     return self._send(404, {"error": "no such page"})
             except Exception as e:
                 return self._send(400, {"error": str(e).splitlines()[0] if isinstance(e, ValueError) and str(e) else f"that did not work ({type(e).__name__})"})
+            finally:
+                _ONE.release()
             self._send(200, out)
             if finished:
                 over.set()

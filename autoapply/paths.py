@@ -25,7 +25,7 @@ def private(*parts) -> Path:
 
 def write(path, text):
     """Replace a file in one step, so a run that stops never leaves half of one."""
-    tmp = Path(f"{path}.part")
+    tmp = Path(f"{path}.{os.getpid()}.part")  # the daily run may write the same file at the same time
     tmp.write_text(text, encoding="utf-8", newline="\n")
     os.replace(tmp, path)
 

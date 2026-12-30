@@ -10,7 +10,7 @@ STEPS = ((10.8, 1.34, 5), (10.4, 1.3, 4), (10, 1.28, 3), (9.6, 1.25, 2.5), (9.2,
 STYLE = """@page{size:8.5in 11in;margin:.5in .55in}*{box-sizing:border-box}
 body{margin:0;font:%spt/%s Arial,"Liberation Sans",sans-serif;font-variant-ligatures:none;color:#111}
 a{color:inherit;text-decoration:none}h1{font-size:2em;line-height:1.1;margin:0 0 3px;text-align:center;letter-spacing:.01em}
-.contact{text-align:center}h2{font-size:1.06em;margin:%spt 0 2px;padding-bottom:1px;border-bottom:.75pt solid #333;break-after:avoid}
+.contact{text-align:center}.contact a{white-space:nowrap}h2{font-size:1.06em;margin:%spt 0 2px;padding-bottom:1px;border-bottom:.75pt solid #333;break-after:avoid}
 .entry{margin-top:%spt;break-inside:avoid}.row{display:flex;justify-content:space-between;gap:1em}.row>:last-child{white-space:nowrap}
 ul{list-style:none;margin:1px 0 0;padding:0}li{padding-left:1em;text-indent:-1em}li::before{content:"•";display:inline-block;width:1em;text-indent:0}
 p{margin:0 0 .8em}.skills p{margin:0}"""

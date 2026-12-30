@@ -30,7 +30,7 @@ In Claude Code type `/setup`. It opens the page above, reads your resume, asks f
 
 ## Score a resume
 
-This part needs no AI and no setup, and the file stays on your computer. `uv run autoapply score resume.pdf` prints what to fix first. For [a weak example](examples/weak_resume.txt):
+This part needs no AI and no setup, and the file stays on your computer. `uv run autoapply score resume.pdf` prints what to fix first. It reads PDF, text and Markdown. For [a weak example](examples/weak_resume.txt):
 
 ```text
 22 / 100, start with the first fixes below

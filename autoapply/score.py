@@ -257,8 +257,11 @@ def grade(text, pages=1, name="", role="software", posting=""):
 def read(path):
     """(text, pages) of a PDF, or of a text or Markdown file."""
     path = Path(path)
+    if path.suffix.lower() in (".txt", ".md"):
+        utf16 = path.read_bytes()[:2] in (b"\xff\xfe", b"\xfe\xff")  # some Windows programs still save text this way
+        return path.read_text(encoding="utf-16" if utf16 else "utf-8-sig", errors="replace"), 1
     if path.suffix.lower() != ".pdf":
-        return path.read_text(encoding="utf-8"), 1
+        raise ValueError("use a PDF; from Word or Google Docs, export one first")
     from pypdf import PdfReader
     pdf = PdfReader(path)
     text = "\n".join(p.extract_text() or "" for p in pdf.pages)

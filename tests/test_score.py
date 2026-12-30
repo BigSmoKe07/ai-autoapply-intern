@@ -105,6 +105,15 @@ def test_a_skill_is_not_an_everyday_word(text, found):
     assert skills.find(text, practices=False) == found
 
 
+def test_only_a_pdf_or_plain_text_is_read(tmp_path):
+    (tmp_path / "cv.docx").write_bytes(b"PK\x03\x04\xff")
+    with pytest.raises(ValueError, match="use a PDF"):
+        score.read(tmp_path / "cv.docx")
+    for code in ("utf-8", "utf-8-sig", "utf-16"):
+        (tmp_path / "cv.txt").write_text("José\nBuilt it", encoding=code)
+        assert score.read(tmp_path / "cv.txt") == ("José\nBuilt it", 1)
+
+
 def test_a_scan_is_named_as_one(tmp_path):
     from pypdf import PdfWriter
     pdf = PdfWriter()

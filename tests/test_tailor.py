@@ -40,6 +40,19 @@ def test_numbers_and_tools_must_come_from_their_own_entry(check):
     assert check(skills=[{"label": "x", "items": "Python, Kubernetes"}]) == ["skill not in the profile: Kubernetes"]
 
 
+def test_a_skill_is_a_skill_in_the_profile_too(home):
+    facts = profile.text() + "\nTold riders where to go.\n"
+    said = tailor.problems({"skills": [{"label": "Languages", "items": "python, SQL (PostgreSQL)"}, {"label": "Kubernetes", "items": "Go"}, {"label": "47 tools", "items": "Git"}]}, profile.parse(facts), facts)
+    assert said == ["skill label not backed by the profile: Kubernetes", "skill not in the profile: Go", "skill label not backed by the profile: 47 tools"]
+
+
+def test_a_resume_that_runs_over_leaves_the_last_good_one(home, choice):
+    good = Path(tailor.build("g:1", choice)["pdf"])
+    before, project = good.read_bytes(), choice["projects"][0]
+    out = tailor.build("g:1", {**choice, "projects": [{**project, "bullets": project["bullets"] * 15}]})
+    assert out["pdf"] is None and "pages" in out["problems"][0] and good.read_bytes() == before and [f.name for f in good.parent.glob("*.pdf")] == [good.name]
+
+
 @pytest.mark.parametrize("bullet, why", [
     ("Built fifteen REST endpoints in FastAPI", "15"), ("Built twenty-five endpoints", "25"), ("Halved the load time", "half"), ("Tripled sign-ups", "tripl"), ("Served millions of riders", "million"),
     ("Queued jobs with Celery", "Celery"), ("Moved the data to Prisma", "Prisma"), ("Presented at the Moonshot Summit", "Moonshot, Summit")])

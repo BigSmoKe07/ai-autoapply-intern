@@ -98,11 +98,13 @@ def problems(choice, p, facts):
                     out.append(f"{c[key]}: weak opening, start with what was done: {b}")
                 if PRONOUN.search(b):
                     out.append(f"{c[key]}: a resume leaves pronouns out: {b}")
-    known = facts.casefold()
+    have, whole = skills.find(facts), lambda item: rf"(?<![\w+#]){re.escape(item)}(?![\w+#])"
     for s in choice.get("skills", []):
-        for item in re.split(r"[,()]", s["items"]):
-            item = item.strip()
-            if item and not re.search(rf"(?<![\w+#]){re.escape(item.casefold())}(?![\w+#])", known):
+        if _numbers(s["label"]) - _numbers(facts) or skills.unknown(s["label"], facts):
+            out.append(f"skill label not backed by the profile: {s['label']}")
+        for item in filter(None, map(str.strip, re.split(r"[,()]", s["items"]))):
+            named = skills.find(f", {item},")  # as in a list, where "Go" is a language
+            if not (named and named <= have or re.search(whole(item), facts) or not named and re.search(whole(item), facts, re.I)):
                 out.append(f"skill not in the profile: {item}")
     return out
 

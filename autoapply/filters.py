@@ -130,19 +130,43 @@ def wrong_level(title, level):
     return level == "phd" and bool(under) and not grad
 
 
-_ABROAD = re.compile(r"\b(canada|ontario|toronto|vancouver|montreal|quebec|british columbia|alberta|united kingdom|uk|england|scotland|london|ireland|dublin|germany|berlin|munich|france|paris"
-                     r"|spain|italy|netherlands|amsterdam|switzerland|zurich|sweden|norway|denmark|finland|poland|romania|india|bangalore|bengaluru|hyderabad|singapore|japan|tokyo|china|shanghai"
-                     r"|beijing|hong kong|taiwan|korea|seoul|australia|sydney|new zealand|israel|tel aviv|brazil|mexico|costa rica|argentina|uae|dubai|philippines|vietnam|thailand|malaysia)\b", re.I)
-_HOME = re.compile(r"\b(?:usa?|u\.s\.a?\.?|united states)(?!\w)|,\s*(?:A[LKZR]|C[AOT]|D[CE]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY])\b")
+_PLACES = {  # country: its names and big cities, as postings and questions write them
+    "canada": r"canada|ontario|toronto|vancouver|montr[eé]al|qu[eé]bec|british columbia|alberta|ottawa|calgary", "united kingdom": r"united kingdom|uk|great britain|(?<!new )england|scotland|london",
+    "ireland": r"ireland|dublin", "germany": r"germany|berlin|munich", "france": r"france|paris", "spain": r"spain|madrid|barcelona", "italy": r"italy|milan", "netherlands": r"(?:the )?netherlands|amsterdam",
+    "switzerland": r"switzerland|zurich|geneva", "sweden": r"sweden|stockholm", "norway": "norway", "denmark": r"denmark|copenhagen", "finland": "finland", "poland": r"poland|warsaw|krakow", "romania": r"romania|bucharest",
+    "portugal": r"portugal|lisbon", "india": r"india|bangalore|bengaluru|hyderabad|mumbai|pune|chennai|delhi|gurgaon|noida", "singapore": "singapore", "japan": r"japan|tokyo", "china": r"china|shanghai|beijing|shenzhen",
+    "hong kong": "hong kong", "taiwan": r"taiwan|taipei", "south korea": r"(?:south )?korea|seoul", "australia": r"australia|sydney|melbourne", "new zealand": "new zealand", "israel": r"israel|tel aviv", "brazil": r"brazil|s[aã]o paulo",
+    "mexico": r"(?<!new )mexico", "costa rica": "costa rica", "argentina": "argentina", "united arab emirates": r"united arab emirates|uae|dubai", "philippines": r"(?:the )?philippines|manila", "vietnam": "vietnam", "thailand": "thailand", "malaysia": "malaysia"}
+_USA = r"(?:US|USA|U\.\s?S\.(?:\s?A\.)?|(?i:united states|america))(?!\w)"
+_STATES = ("alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana"
+           "|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming")
+STATE = dict(zip(_STATES.split("|"), "AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(), strict=True))
+_HOME = re.compile(rf"\b(?:{_USA}|(?i:{_STATES})\b)|,\s*(?:A[LKZR]|C[AOT]|D[CE]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY])\b")
+
+
+def country(name):
+    """One name for a country, however the user typed it: "UK" is united kingdom."""
+    n = name.strip().casefold()
+    return "united states" if re.fullmatch(r"(?:the )?(?:united states(?: of america)?|u\.?s\.?(?:a\.?)?|america)", n) else next((c for c, p in _PLACES.items() if re.fullmatch(p, n)), n)
+
+
+def _abroad(text):
+    return {c for c, p in _PLACES.items() if re.search(rf"\b(?:{p})\b", text, re.I)}
 
 
 def elsewhere(location, where):
     """The posting names places, and none of them is in the user's country."""
-    if not location.strip():
+    home, named = country(where), _abroad(location)
+    if not location.strip() or home in named or home in location.casefold():
         return False
-    if where.casefold() in ("united states", "usa", "us"):
-        return bool(_ABROAD.search(location)) and not _HOME.search(location)
-    return where.casefold() not in location.casefold() and not re.search(r"\bremote\b", location, re.I)
+    if home == "united states":
+        return bool(named) and not _HOME.search(location)
+    return bool(named or _HOME.search(location) or not re.search(r"\bremote\b", location, re.I))
+
+
+def outside(text, where):
+    """The text names a country other than the user's own."""
+    return bool((_abroad(text) | ({"united states"} if re.search(r"\b" + _USA, text) else set())) - {country(where)})
 
 
 def sanitize(text):

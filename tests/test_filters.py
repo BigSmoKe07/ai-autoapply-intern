@@ -157,8 +157,9 @@ def test_wrong_level(title, out_for):
 
 @pytest.mark.parametrize("place, where, out", [
     ("Toronto, ON", "United States", True), ("Toronto, Canada; Austin, TX", "United States", False), ("Remote", "United States", False), ("", "United States", False),
-    ("Indianapolis, IN", "United States", False), ("London, United Kingdom", "United Kingdom", False), ("Austin, TX", "United Kingdom", True), ("Remote", "Germany", False)])
-def test_elsewhere(place, where, out):
+    ("Indianapolis, IN", "United States", False), ("London, United Kingdom", "United Kingdom", False), ("Austin, TX", "United Kingdom", True), ("Remote", "Germany", False),
+    ("London, UK", "United Kingdom", False), ("London, UK", "UK", False), ("Dublin, Ohio, United States", "United States", False), ("Albuquerque, New Mexico", "United States", False), ("Mexico City, Mexico", "United States", True)])
+def test_elsewhere(place, where, out):  # the user's country, however it is written, and towns that share a name
     assert elsewhere(place, where) is out
 
 

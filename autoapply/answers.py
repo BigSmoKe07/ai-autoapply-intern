@@ -9,6 +9,7 @@ from autoapply import filters, legal, paths
 from autoapply.legal import norm
 
 DECLINE = "Decline to answer"
+SIGNED = ("date", "today's date", "date signed")  # the day of a signature
 MONTHS = "January February March April May June July August September October November December".split()
 LEVELS = {  # the wordings forms use for a degree level
     "associate": ("Associate", "Associate's Degree", "Associates"),
@@ -140,6 +141,26 @@ def protected(q, st, company=""):
 
 def load():
     return paths.load_json(paths.home() / "answers.json") or {}
+
+
+def learned():
+    """{the words of a question: {"question", "answer", "saved"}}: answers the user gave in a form and said to keep, see learn.py."""
+    return paths.load_json(paths.home() / "learned.json") or {}
+
+
+def vouches(text):
+    return bool(_VOUCH.search(text))
+
+
+def _kept(answer, f):
+    """A kept answer the way this form wants it, or None."""
+    options = f["options"]
+    if f["kind"] not in _CHOICES:
+        return answer if not options or re.fullmatch(re.sub("[YMD]", r"\\d", options[0]), answer) else None
+    if f["kind"] == "checkbox":
+        picks = [fit(options, a) for a in answer.split("; ")] if len(options) > 1 else [None]
+        return picks if all(picks) else None
+    return fit(options, answer)
 
 
 def questions():
@@ -328,11 +349,14 @@ def known(fields, job=None, answers=None, settings=None, profile=None):
     """{field key: {"value", "from": question id}} for each field a saved answer settles."""
     from autoapply import settings as cfg
     a, st, out = load() if answers is None else answers, settings or cfg.load(), {}
-    keys = {f["key"] for f in fields}
+    keys, own = {f["key"] for f in fields}, learned()
     for f in fields:
         if f["kind"] == "file" or f["value"]:
             continue
-        i, options = rule(f["key"]), f["options"]
+        i, options, mine = rule(f["key"]), f["options"], own.get(norm(f["key"]))
+        if mine and mine["saved"] == a.get(i) and (value := _kept(mine["answer"], f)):
+            out[f["key"]] = {"value": value, "from": "learned"}
+            continue
         ranges = options and f["kind"] in _CHOICES
         box = f["kind"] == "checkbox"
         if ranges and len(options) == 1 and (box or _consent(f)):  # one box is a consent, whatever it mentions
@@ -354,7 +378,7 @@ def known(fields, job=None, answers=None, settings=None, profile=None):
             continue
         if i == "grad" and re.match(r"end date", norm(f["key"])) and keys & {"Company name", "Company", "Title", "Job title"}:
             continue  # the dates of a job, not of a school
-        if norm(f["key"]) in ("date", "today's date", "date signed") and st["signature"] and any(rule(k) == "signature" for k in keys):
+        if norm(f["key"]) in SIGNED and st["signature"] and any(rule(k) == "signature" for k in keys):
             out[f["key"]] = {"value": _day(date.today().isoformat(), _style(f) or "MM/DD/YYYY"), "from": "signature"}
             continue
         if not i:

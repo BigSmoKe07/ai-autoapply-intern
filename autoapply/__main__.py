@@ -19,6 +19,7 @@ from autoapply import (
     doctor,
     jobs,
     keys,
+    learn,
     linkedin,
     onepassword,
     outreach,
@@ -37,7 +38,7 @@ from autoapply import (
 )
 
 MARKS = ("tailored", "needs_you", "check_first", "applied", "closed", "dropped", "expired", *page.OUTCOMES)
-NEEDS_USER = ("setup", "add", "connections", "approve", "message", "linkedin", "key", "schedule", "daily", "export")  # never in the unattended run
+NEEDS_USER = ("setup", "add", "connections", "learn", "approve", "message", "linkedin", "key", "schedule", "daily", "export")  # never in the unattended run
 BY_HAND = {"submit", "linkedin_send", "terms_boxes", "signature", "accounts"}  # what the tool may do in the user's name: changed only on the setup page
 GENERAL = "general"  # in place of a job's id: the resume for no job in particular
 MAX_TEXT = 5000
@@ -257,6 +258,15 @@ def _ask(a):
     return [r["text"] for r in conn.execute("SELECT text FROM questions WHERE later=0 ORDER BY asked")]
 
 
+def _learn(a):
+    conn = db.connect()
+    if a.action == "list":
+        return learn.waiting(conn)
+    if not a.n:
+        raise ValueError("which change? give its number")
+    return learn.decide(conn, a.n, a.action == "keep")
+
+
 def _people(a):
     return web.people(db.row(db.connect(), a.id)["company"], " ".join(a.words))
 
@@ -422,6 +432,7 @@ def parser():
     cmd("track", _track, "applications and answers so far")
     cmd("export", _export, "every application as CSV", arg("file", nargs="?"))
     cmd("ask", _ask, "questions for the user", arg("action", choices=("add", "done", "later", "list")), arg("text", nargs="?"))
+    cmd("learn", _learn, "what you changed in filled forms: keep it as the answer for next time, or not", arg("action", choices=("list", "keep", "drop")), arg("n", type=int, nargs="*"))
     cmd("people", _people, "find people at a job's company: people ID software engineer", id_, arg("words", nargs="*"))
     cmd("contact", _contact, "people at a company", arg("action", choices=("add", "open", "replied")), arg("id", type=int, nargs="?"), file)
     # drafting and sending are separate commands, so the daily run can be allowed one and not the other

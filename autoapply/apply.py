@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlparse
 
-from autoapply import accounts, answers, boards, db, forms, paths, profile, settings, tailor, window, workday
+from autoapply import accounts, answers, boards, db, forms, learn, paths, profile, settings, tailor, window, workday
 
 TAB_DAYS, GONE_DAYS = 7, 14
 OPEN = ("filled", "needs_you", "check_first")  # these jobs have a tab
@@ -131,6 +131,8 @@ def open_(conn, ctx, id, details=boards.details):
     if details(r["url"])["open"] is False:
         return mark(conn, id, "closed")
     page = window.find(ctx, r["tab"]) or ctx.new_page()
+    learn.collect(conn, page, id)
+    learn.stop(id)
     # back to tailored until form done, so a run cut off here never shows an empty form as ready
     conn.execute("UPDATE postings SET tab=?, status='tailored', note=NULL, filled_at=NULL, approved=NULL WHERE id=?", (window.tab_id(page), id))
     conn.commit()
@@ -210,6 +212,7 @@ def fill(conn, ctx, id, given):
     """Put in answers: {the question exactly as listed: text, or a list for several boxes, or true for one box}.
     A legal or personal question, a consent and a signature take only what the user saved, whatever is given here."""
     page, r, st = _tab(conn, ctx, id), db.row(conn, id), settings.load()
+    learn.collect(conn, page, id)
     conn.execute("UPDATE postings SET approved=NULL WHERE id=?", (id,))
     conn.commit()
     asked = [{**q, "value": ""} for q in forms.read(page, options=given) if q["key"] in given]
@@ -220,6 +223,8 @@ def fill(conn, ctx, id, given):
     out["chose"] = {**{k: v for k, v in own.items() if v != given[k]}, **out["chose"]}
     out["failed"] = {**out["failed"], **dict.fromkeys(guarded - own.keys(), OWN)}
     _note_answers(page, id)
+    if learn.running(id):  # what was put in now is not the user's change
+        learn.start(page, id)
     return {"id": id, **out}
 
 
@@ -279,7 +284,9 @@ def _picture(page, id, name):
 def done(conn, ctx, id):
     """Mark the job filled, or needs_you when something required is open. Keeps a picture and the answers next to the resume."""
     page = _tab(conn, ctx, id)
+    learn.collect(conn, page, id)
     _note_answers(page, id)
+    learn.start(page, id)
     missing = _open_ends(page, id)
     guest = "submit this one first: you are not signed in there, so Workday drops the form after some idle time" if workday.step(page) and workday.is_guest(page) else None
     _picture(page, id, "form.png")
@@ -367,6 +374,8 @@ def sync(conn, ctx, now=None):
         page = window.find(ctx, r["tab"])
         info = {k: r[k] for k in ("id", "company", "title", "url", "status", "note")}
         days = TAB_DAYS if page else GONE_DAYS  # a closed tab may mean "submitted", so it waits longer for an answer
+        if page and r["status"] in OPEN:
+            learn.collect(conn, page, r["id"])
         old = r["filled_at"] and datetime.fromisoformat(r["filled_at"]) < now - timedelta(days=days)
         if page and _confirmed(page):
             mark(conn, r["id"], "applied")

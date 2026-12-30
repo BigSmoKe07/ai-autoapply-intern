@@ -4,7 +4,7 @@ import io
 from datetime import date, datetime, timedelta
 from html import escape
 
-from autoapply import apply, connections, deadlines, outreach, paths
+from autoapply import apply, connections, deadlines, learn, outreach, paths
 
 OUTCOMES = ("interview", "offer", "rejected")
 NAMES = {"": "Waiting", "interview": "Interview", "offer": "Offer", "rejected": "Rejected"}
@@ -66,6 +66,7 @@ def render(conn, mode="me", today=None):
              ("white", "Too late", "", [_job(r, r["note"]) for r in conn.execute("SELECT company, title, location, url, fit, note, warnings FROM postings WHERE status='expired' AND filled_at>=? ORDER BY filled_at DESC",
                                                                         ((today - timedelta(days=21)).isoformat(),))]),
              ("pink", "Messages", f"None is sent before you approve it with /send. After {outreach.WAIT_DAYS} days a draft is dropped.", [_message(m) for m in outreach.waiting(conn)]),
+             ("yellow", "You changed these answers", "Run /send to say which ones to use next time.", [f"<div class=row><b>{escape(e['question'])}</b><p>{escape(e['was'] or 'empty')} became {escape(e['now'])}, for {escape(e['company'])}</p></div>" for e in learn.waiting(conn)]),
              ("yellow", "Questions for you", "", [f"<div class=row>{escape(r['text'])}</div>" for r in conn.execute("SELECT text FROM questions WHERE later=0 ORDER BY asked")])]
     body = "".join(f"<section class={c}><h2>{t} <span>{len(rows)}</span></h2>" + (f"<p class=none>{hint}</p>" if hint else "") + "".join(rows) + "</section>" for c, t, hint, rows in parts if rows)
     done = _applied(conn)

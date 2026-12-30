@@ -29,7 +29,7 @@ from autoapply import (
 )
 
 MARKS = ("tailored", "needs_you", "check_first", "applied", "closed", "dropped", "expired", *page.OUTCOMES)
-NEEDS_USER = ("setup", "approve", "message", "linkedin", "key", "schedule", "daily")  # never in the unattended run
+NEEDS_USER = ("setup", "add", "approve", "message", "linkedin", "key", "schedule", "daily")  # never in the unattended run
 BY_HAND = {"submit", "linkedin_send", "terms_boxes", "signature"}  # what the tool may do in the user's name: changed only on the setup page
 GENERAL = "general"  # in place of a job's id: the resume for no job in particular
 MAX_TEXT = 5000

@@ -255,7 +255,7 @@ def test_cli_errors_are_one_line_of_json_and_files_stay_private(conn, capsys, tm
 
 def test_the_daily_run_cannot_do_what_needs_the_user(conn, capsys, monkeypatch):
     monkeypatch.setenv("AUTOAPPLY_UNATTENDED", "1")
-    for args in (["approve", "g:1", "x"], ["message", "approve", "1"], ["linkedin", "send", "1"], ["key", "list"], ["schedule", "off"], ["settings", "per_day=50"], ["submit", "g:1"], ["setup"]):
+    for args in (["add", "https://x.test"], ["approve", "g:1", "x"], ["message", "approve", "1"], ["linkedin", "send", "1"], ["key", "list"], ["schedule", "off"], ["settings", "per_day=50"], ["submit", "g:1"], ["setup"]):
         assert "needs the user" in run(capsys, *args)
     cli.main(["settings"])
     assert json.loads(capsys.readouterr().out)["submit"] == "me"

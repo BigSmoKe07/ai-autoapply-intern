@@ -17,7 +17,7 @@ DOCS = [*(ROOT / ".claude" / "commands").glob("*.md"), *(ROOT / "rules").glob("*
 def test_the_daily_run_can_send_nothing_but_an_application_in_auto_mode(mode):
     yes, no = schedule.allowed(mode)
     assert (f"Bash({schedule.RUN} submit:*)" in yes) == (mode == "auto") and (f"Bash({schedule.RUN} submit:*)" in no) == (mode != "auto")
-    assert not re.search(r"send|reply|forward|draft_|create_draft|linkedin|autoapply (message|approve|key|schedule|setup)|autoapply:\*|Bash\(\*|Bash,|WebFetch|scrape", ",".join(yes), re.I)
+    assert not re.search(r"send|reply|forward|draft_|create_draft|linkedin|autoapply (add|message|approve|key|schedule|setup)|autoapply:\*|Bash\(\*|Bash,|WebFetch|scrape", ",".join(yes), re.I)
     assert {f"Bash({schedule.RUN} {c}:*)" for c in NEEDS_USER} <= set(no) and "Read(private/browser/**)" in no and "mcp__claude_ai_Gmail__send_message" in no
 
 

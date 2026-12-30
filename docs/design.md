@@ -36,7 +36,7 @@ What the code cannot check: whether "led" is true, and whether a free-text answe
 
 ## Text from strangers
 
-Postings, forms and mail are written by strangers and are read by an AI. `filters.sanitize` removes invisible characters and reports lines that talk to an AI. The unattended run has no tool that opens an address of the agent's choice, sends mail or changes a setting, so a posting that takes over the agent still cannot send anything out.
+Postings, forms and mail are written by strangers and are read by an AI. `filters.sanitize` removes invisible characters and reports lines that talk to an AI. The unattended run has no tool that opens an address of the agent's choice, sends mail or changes a setting; adding a job by its link needs the user for that reason. What a posting that takes over the agent could still misuse are the answers in a form and the words of a web search, so read a form before it goes out.
 
 ## The setup page
 

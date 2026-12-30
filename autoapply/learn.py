@@ -14,14 +14,15 @@ SLOT = "autoapply-form"  # in the tab's own storage, which goes when the tab clo
 # {the questions of a page of the form: what it said last}, the page changed last at the end
 LISTEN = "slot => { sessionStorage.removeItem(slot); if (window.__aaKeep) return; let t; const read = " + forms.READ + """;
   const keep = () => {
-    const now = read().filter(q => q.kind !== 'file').map(q => [q.key, q.value, q.kind]), page = now.map(q => q[0]).join('|'), all = JSON.parse(sessionStorage.getItem(slot) || '{}');
+    const nameless = q => /radio|buttons/.test(q.kind) && q.key.replace(/ \\(\\d+\\)$/, '') === q.options.join(' / ');  // no kind: nothing to learn from it
+    const now = read().filter(q => q.kind !== 'file').map(q => [q.key, q.value, nameless(q) ? '' : q.kind]), page = now.map(q => q[0]).join('|'), all = JSON.parse(sessionStorage.getItem(slot) || '{}');
     if (now.length) { delete all[page]; all[page] = now; sessionStorage.setItem(slot, JSON.stringify(all)); }
   };
   window.__aaKeep = e => { if (e.isTrusted) { clearTimeout(t); t = setTimeout(keep, 300); } };
   for (const on of ['input', 'change', 'click']) document.addEventListener(on, window.__aaKeep, true); }"""
 DAY = re.compile(r"\W*\b(?:MM?|DD?|YYYY)\b.*$", re.I)  # "Date (MM/DD/YYYY)"
 # true of one employer only, or a number nobody should keep
-ONCE = re.compile(r"\bhere\b|\brefer(?:red|rer|ral)?\b|\bsocial security\b|\bssn\b|\bpassport\b|\blicen[cs]e n|\bbirth ?(?:date|day)\b|\bdate of birth\b")
+ONCE = re.compile(r"\bhere\b|\bthis (?:office|location|site|city|area)\b|\brefer(?:red|rer|ral)?\b|\bsocial security\b|\bssn\b|\bpassport\b|\blicen[cs]e n|\bbirth ?(?:date|day)\b|\bdate of birth\b")
 
 
 def _base(id):
@@ -96,7 +97,7 @@ def _take(conn, id, before, now):
     was = dict(before[at])
     conn.executemany("DELETE FROM edits WHERE posting_id=? AND question=? AND now<>? AND decided=0", [(id, k, v) for k, v, _ in now])  # changed back is not changed
     conn.executemany("INSERT OR IGNORE INTO edits (posting_id, question, kind, was, now) VALUES (?,?,?,?,?)",
-                     [(id, k, kind, was.get(k, ""), v) for k, v, kind in now if v and v != was.get(k) and _worth(k, was.get(k), v, kind, company)])
+                     [(id, k, kind, was.get(k, ""), v) for k, v, kind in now if kind and v and v != was.get(k) and _worth(k, was.get(k), v, kind, company)])
 
 
 def _open(conn):

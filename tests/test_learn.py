@@ -132,12 +132,13 @@ def test_a_legal_or_personal_answer_is_never_taken_from_a_form(conn, home):
 @pytest.mark.parametrize("question, was, worth", [
     ("Shirt size", "", True), ("Desired pay", "20", True), ("Do you have any relatives who work for this company?", "No", False), ("Have you worked here before?", "", False),
     ("Name of the employee who referred you", "", False), ("Date (MM/DD/YYYY)", "", False), ("Date completed", "", False), ("Social Security Number", "", False), ("Passport number", "", False),
-    ("Shirt size (2)", "", False), ("Are you a protected veteran?", "", False), ("Are you a protected veteran?", "Decline to answer", True), ("What do you like about Acme?", "", False)])
+    ("Shirt size (2)", "", False), ("Can you come to this office every day?", "", False), ("Are you a protected veteran?", "", False), ("Are you a protected veteran?", "Decline to answer", True), ("What do you like about Acme?", "", False)])
 def test_only_what_another_form_could_ask_is_offered(question, was, worth):
     assert learn._worth(question, was, "Yes", "text", "Acme Inc.") is worth
 
 
-STEPS = """<meta charset=utf-8><form action="/thanks"><div id=one><label for=n>Notice period</label><input id=n><label for=p>Phone *</label><input id=p><button type=button onclick="one.hidden=true;two.hidden=false">Next</button></div>
+STEPS = """<meta charset=utf-8><form action="/thanks"><div id=one><label for=n>Notice period</label><input id=n><label for=p>Phone *</label><input id=p>
+  <label><input type=radio name=u id=u>Yes</label><label><input type=radio name=u>No</label><button type=button onclick="one.hidden=true;two.hidden=false">Next</button></div>
   <div id=two hidden><label for=s>School *</label><input id=s><label for=y>Why you?</label><textarea id=y></textarea><label for=r>Resume</label><input id=r type=file>
   <button type=button id=back onclick="two.hidden=true;one.hidden=false">Previous</button><button id=send>Submit application</button></div></form>"""
 
@@ -154,6 +155,7 @@ def test_every_page_of_a_form_counts_and_the_record_shows_what_was_sent(conn, ct
     tab.wait_for_timeout(500)
     tab.click("#back")
     typed(tab, "#n", "2 weeks")
+    tab.check("#u")  # nobody can say what it asks, so it is not offered
     tab.wait_for_timeout(500)
     tab.click("text=Next")
     tab.click("#send")

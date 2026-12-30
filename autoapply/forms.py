@@ -86,7 +86,7 @@ READ = r"""() => {
     const q = {n: out.length, key: n > 1 ? label + ' (' + n + ')' : label, kind, options: [], required: !!req || star(raw), value: '', ...extra};
     out.push(q); return q;
   };
-  for (const e of deep('input, textarea, select, button, [role=radio], .select2-selection[role=combobox], .attachWrapper')) {
+  for (const e of deep('input, textarea, select, button, [role=radio], .select2-selection[role=combobox], .attachWrapper, div[role=combobox][aria-haspopup=listbox]')) {
     const type = (e.type || '').toLowerCase(), tag = e.tagName;
     if (e.disabled || /captcha/i.test(e.name + e.id) || e.closest('[class*=autofill]')) continue;
     if (e.getAttribute('role') === 'radio' && tag !== 'INPUT') {
@@ -94,13 +94,20 @@ READ = r"""() => {
       if (!box || !shown(e)) continue;
       let q = groups.get(box);
       if (!q) {
-        const raw = byId(box.getAttribute('aria-labelledby'), box) || box.getAttribute('aria-label') || T(box.querySelector('[slot=label-content]')) || near(box);
+        const raw = byId(box.getAttribute('aria-labelledby'), box) || box.getAttribute('aria-label') || T(box.querySelector('[slot=label-content]')) || near(box) || T(e);  // no title at all: the first choice names it
         if (!raw || TRAP.test(raw)) continue;
         q = push(raw, 'buttons', {}, box.hasAttribute('required') || box.getAttribute('aria-required') === 'true'); groups.set(box, q);
       }
       e.dataset.aa = q.n + ':' + q.options.length;
       const o = e.getAttribute('label') || e.getAttribute('aria-label') || T(e) || byId(e.getAttribute('aria-labelledby'), e); q.options.push(o);
       if (e.getAttribute('aria-checked') === 'true') q.value = o;
+      continue;
+    }
+    if (tag === 'DIV' && e.matches('[role=combobox]')) {  // a list drawn without form elements: Rippling, Material UI, which names it by its label and its own value
+      const ids = (e.getAttribute('aria-labelledby') || '').split(/\s+/).filter(i => i !== e.id).join(' '), t = T(e);
+      const raw = byId(ids, e) || near(e) || e.getAttribute('aria-label');
+      if (!raw || TRAP.test(raw) || !shown(e) || e.getAttribute('aria-disabled') === 'true' || e.querySelector('input, select, textarea')) continue;
+      e.dataset.aa = push(raw, 'listbox', {value: /^((please )?(select|choose)( (an?|one|your)\b.*)?)?\W*$/i.test(t) ? '' : t}, e.getAttribute('aria-required') === 'true').n;
       continue;
     }
     if (tag === 'DIV') {  // SuccessFactors: its file input exists only while the upload dialog is open

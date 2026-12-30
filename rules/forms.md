@@ -29,6 +29,7 @@ To read the page again use `aa form fields '<id>'`. `form open` loads it anew an
 |---|---|
 | no form found | leave it; the user signs in or presses Apply in that tab. Then go on from `aa form fields '<id>'`, because `form open` starts over |
 | the resume went in nowhere | look at the page. A sign-in, a search or a newsletter box is not the application form: leave it for the user |
+| the page says: ... | the site shows this in a box over the form, often because it did not take the file. `aa form open '<id>'` once more; when it comes back, leave it for the user and tell them the text |
 | the resume or the letter changed | `aa form open '<id>'` again, then the loop from step 1 |
 | Workday wants the account confirmed by email | find the newest mail from that employer's Workday, then `aa form verify '<id>' --url '<the link>'`. No access to mail: tell the user |
 | a SuccessFactors sign-up page | `aa form password '<id>'`; the user presses the button |

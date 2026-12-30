@@ -615,6 +615,13 @@ def press(page, locator):
         raise Refused(f"not an allowed button: {label!r}")
 
 
+def trouble(page):
+    """What the site says in a box over the page when something went wrong, such as a file it did not take. A cookie box is none."""
+    boxes = page.locator("dialog[open], [role=dialog], [role=alertdialog]").evaluate_all(  # its own size can be 0, with the content fixed over the page
+        "els => els.filter(e => e.checkVisibility({visibilityProperty: true, opacityProperty: true})).map(e => e.innerText)")
+    return next((" ".join(t.split())[:200] for t in boxes if re.search(r"cannot|can.t\b|could ?n.t|could not|unable|fail|error|try again|too large", t, re.I)), None)
+
+
 SUBMIT = ("submit application", "submit my application", "submit your application", "send application", "send my application", "submit", "send", "apply", "apply now")
 # a widget the user must solve. The invisible kinds have a frame too, off the page or marked as such
 CAPTCHA = r"""() => [...document.querySelectorAll('iframe')].some(f => { const r = f.getBoundingClientRect(), s = getComputedStyle(f);

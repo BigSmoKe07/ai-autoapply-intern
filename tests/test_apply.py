@@ -86,6 +86,21 @@ def test_the_letter_of_this_job_goes_in_a_text_box_that_asks_for_one(conn, ctx):
     assert page.evaluate("[a.value, b.value]") == ["Hello Acme team,\n\nI am applying.", ""] and [q["key"] for q in out["left"]] == ["In lieu of a cover letter, why us?"]
 
 
+def test_a_box_of_the_site_that_reports_a_failure_stops_the_form(conn, ctx):
+    page = ctx.new_page()
+    page.set_content("""<label for=a>Name</label><input id=a value=Jo><label for=r>Resume</label><input id=r type=file><button type=button onclick="document.title += 'n'">Next</button>
+        <div role=dialog>We use cookies.</div><div role=dialog id=d hidden><p style="position:fixed">Cannot upload resume.<br>Please try again in a while.</p></div>""")
+    job(conn, "g:1", tab=window.tab_id(page))
+    (tailor.out_dir("g:1") / "Jordan_Rivera_Resume.pdf").write_text("x")
+    page.evaluate("d.hidden = false")
+    with pytest.raises(ValueError, match="the page says: Cannot upload resume. Please try again in a while."):
+        apply.next_(conn, ctx, "g:1")
+    assert page.title() == "" and "Cannot upload" in apply.done(conn, ctx, "g:1")["note"]
+    page.evaluate("d.hidden = true")
+    apply.next_(conn, ctx, "g:1")
+    assert page.title() == "n"
+
+
 def test_open_refuses_a_job_without_a_resume_and_marks_closed_ones(conn, ctx):
     job(conn, "g:1", "picked")
     (tailor.out_dir("g:1") / "Jordan_Rivera_Resume.pdf").unlink()

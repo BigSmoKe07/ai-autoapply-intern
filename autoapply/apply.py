@@ -231,6 +231,8 @@ def next_(conn, ctx, id):
         b = _next_button(page)
         if b is None:
             raise ValueError("no Next button on this page")
+        if why := forms.trouble(page):
+            raise ValueError(f"the page says: {why}")
         forms.press(page, b)
         page.wait_for_timeout(4000)
     return {"id": id, **got, **({"step": "Review"} if workday.step(page) == "Review" else _page(page, r))}
@@ -248,6 +250,8 @@ def _open_ends(page, id):
         out.append("the resume went in nowhere; look if this is the application form at all")
     if not step and _next_button(page):
         out.append("another page follows; run form next")
+    if why := forms.trouble(page):
+        out.append(f"the page says: {why}")
     return out
 
 

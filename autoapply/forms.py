@@ -25,6 +25,8 @@ SF_HOSTS = ("successfactors.com", "successfactors.eu", "sapsf.com", "sapsf.eu", 
 # where Apply opens a form. Anywhere else it may send a stored profile at once, so there the user presses it
 APPLY_OPENS = (*ATS_HOSTS, *SF_HOSTS, "smartrecruiters.com", "myworkdayjobs.com", "myworkdaysite.com", "oraclecloud.com", "avature.net", "icims.com", "workable.com", "jobvite.com", "bamboohr.com", "taleo.net", "rippling.com",
                "ultipro.com", "dayforcehcm.com", "brassring.com")
+# there Apply opens a sign-in while nobody is signed in. What it does for somebody who is, was never seen, so then the user presses it
+SIGNED_OUT = ("myjobs.adp.com",)
 FILES = "input[type=file], .attachWrapper"  # the second one is SuccessFactors
 PASSES = 3
 # Workday shows picked items as options too; those are not choices
@@ -634,6 +636,11 @@ def _at(page, hosts):
     return any(host == h or host.endswith(f".{h}") for h in hosts)
 
 
+def opens_form(page):
+    """Does Apply open a form or a sign-in here, and surely send nothing?"""
+    return _at(page, APPLY_OPENS) or _at(page, SIGNED_OUT) and page.get_by_role("button", name=re.compile(r"^\s*(sign|log) ?in\s*$", re.I)).filter(visible=True).count() > 0
+
+
 def wants_account(page):
     """A sign-in or sign-up page: it asks for a password. One that takes a file too is the application itself."""
     return page.locator("input[type=password]:visible").count() > 0 and not page.locator(FILES).count()
@@ -641,8 +648,9 @@ def wants_account(page):
 
 # Tags the box, or the row of one-letter boxes, for a code the site has mailed. Returns how many there are
 CODE = r"""() => {
-  document.querySelectorAll('[data-aa-code]').forEach(e => e.removeAttribute('data-aa-code'));
-  const seen = [...document.querySelectorAll('input')].filter(e => ['text', 'tel', 'number', 'password'].includes(e.type) && e.getClientRects().length && !e.disabled && !e.readOnly);
+  const deep = (sel, root = document) => [...root.querySelectorAll('*')].flatMap(e => [...(e.matches(sel) ? [e] : []), ...(e.shadowRoot ? deep(sel, e.shadowRoot) : [])]);
+  deep('[data-aa-code]').forEach(e => e.removeAttribute('data-aa-code'));
+  const seen = deep('input').filter(e => ['text', 'tel', 'number', 'password'].includes(e.type) && e.getClientRects().length && !e.disabled && !e.readOnly);
   const said = e => [e.labels && e.labels[0] && e.labels[0].innerText, e.getAttribute('aria-label'), e.placeholder, e.name, e.id].join(' ');
   const row = seen.filter(e => e.maxLength === 1), one = seen.filter(e => e.autocomplete === 'one-time-code' || /(verif|secur|confirm|one.?time|access|activat)\w*.{0,8}code|passcode|\botp|enter.{0,12} code/i.test(said(e)) && !/zip|post|country|area|promo|referr|coupon|invit/i.test(said(e)));
   const hit = row.length > 3 && row.length < 9 ? row : one.length === 1 ? one : [];
@@ -654,7 +662,7 @@ CODE = r"""() => {
 def press(page, locator):
     """The only way this project clicks a button or link while filling. A Submit button is never on the allowed list."""
     label = label_of(locator)
-    if label in OPENERS and _at(page, APPLY_OPENS) and not has_form(page) and not locator.evaluate(IN_FORM):
+    if label in OPENERS and opens_form(page) and not has_form(page) and not locator.evaluate(IN_FORM):
         with _no_submit(page):
             locator.click()
             page.wait_for_timeout(500)
@@ -751,7 +759,7 @@ def open_form(page, url):
             press(page, b)
         elif href.startswith("https://"):
             page.goto(href, wait_until="domcontentloaded")  # a click could open another tab
-        elif _at(page, APPLY_OPENS):
+        elif opens_form(page):
             press(page, b)
         else:
             return False

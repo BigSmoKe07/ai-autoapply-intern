@@ -17,8 +17,11 @@ ONLY = re.compile(r"\b(?:only|exclusively)\b.*\bappl(?:y|ied|ying)\b", re.I)  # 
 TAKEN = re.compile(r"already (?:exists?|registered|taken|in use|been (?:used|taken|registered))", re.I)
 MAILED = re.compile(r"(?:verify|confirm|activate|validate) your (?:new )?(?:e-?mail|account)|(?:verification|confirmation|activation) (?:e-?mail|link)|check your (?:e-?mail|inbox)", re.I)
 TROUBLE = re.compile(r"invalid|incorrect|wrong|not (?:match|valid|found|recogni)|fail|error|required|already|must |unable|try again|locked|could ?n.t|cannot", re.I)
-# the button that belongs to a box comes behind it on the page; a "Sign in" in the header does not
-BEHIND = "(e, css) => [...document.querySelectorAll(css)].filter(b => b.getClientRects().length).every(b => b.compareDocumentPosition(e) & 4)"
+FIRST = re.compile(r"\b(?:sign|log)[ -]?in\b|\bcreate (?:an? |your )?(?:profile|account)\b", re.I)
+# the button that belongs to a box comes behind it on the page; a "Sign in" in the header does not. A box inside a web component stands where the component does
+BEHIND = """(e, css) => { const deep = (sel, root = document) => [...root.querySelectorAll('*')].flatMap(e => [...(e.matches(sel) ? [e] : []), ...(e.shadowRoot ? deep(sel, e.shadowRoot) : [])]);
+  const top = x => { while (x.getRootNode().host) x = x.getRootNode().host; return x; };
+  return deep(css).filter(b => b.getClientRects().length).every(b => (top(b) === top(e) ? b.compareDocumentPosition(e) : top(b).compareDocumentPosition(top(e))) & 4); }"""
 # marks the user name: the last text box before the password
 NAME_BOX = """p => { const all = [...document.querySelectorAll('input')].filter(e => ['text', 'email', 'tel'].includes(e.type) && e.getClientRects().length && !e.readOnly && !e.disabled && e.compareDocumentPosition(p) & 4);
   document.querySelectorAll('[data-aa-user]').forEach(e => e.removeAttribute('data-aa-user'));
@@ -35,7 +38,7 @@ def site(page):
 
 def _may(page):
     """May it make an account here? When the user allows that, and only in the job systems this tool knows: never a second LinkedIn or Google account."""
-    return settings.load()["accounts"] and forms._at(page, forms.APPLY_OPENS)
+    return settings.load()["accounts"] and forms._at(page, (*forms.APPLY_OPENS, *forms.SIGNED_OUT))
 
 
 def _password(page, make):
@@ -55,14 +58,46 @@ def _quiet():
         raise RuntimeError(f"the sign-in stopped: {type(e).__name__}") from None
 
 
+def asks_email(page):
+    """The box of a sign-in that asks for the email alone, and for a password, a code or a profile on its next page. Else None."""
+    asked = forms.read(page)
+    if len(asked) == 1 and asked[0]["kind"] == "text" and EMAIL.search(asked[0]["key"]) and not page.locator(PASSWORD).count() and FIRST.search(" ".join(_lines(page))):
+        return asked[0]
+    return None
+
+
+def _give_email(page, box, email):
+    """Get past that page. Returns None when a password is wanted next, else as enter() does."""
+    css = f'[data-aa="{box["n"]}"]'
+    button = _find(page, (*ON, *SIGN_IN), css, BUTTON)
+    if button is None:
+        return "stuck", "the sign-in page has no button this tool knows"
+    page.locator(css).fill(email)
+    got, say = _send(page, button, f"{css}:visible")
+    if page.locator(PASSWORD).count():
+        return None
+    if got == "ok" and not forms.has_form(page):
+        return "stuck", "after the email it shows something this tool does not know"
+    return {"ok": "form", "again": "stuck"}.get(got, got), say
+
+
 def enter(page, r, bad):
-    """Get past the part of a page that asks for a password. Returns what came of it, a word about it, and the name of the password.
+    """Get past the part of a page that asks for a password, or for the email that comes before it. Returns what came of it, a word about it, and the name of the password.
     ok: signed in. form: the form is open and makes the account when it is sent. code, mail: the site has mailed one, or a link.
     none: no password saved, and none may be made. exists: there is an account, and the saved password does not open it.
     stuck: the word says what is left or what the page says. bad(name): that password is known to be wrong; more tries could lock the account."""
     if not page.url.startswith("https://"):
         return "stuck", "it is not https, so no password goes into it", None
-    name, form, may = site(page), not forms.wants_account(page), _may(page)
+    name, may = site(page), _may(page)
+    if box := asks_email(page):
+        email, secret, _ = _password(page, False)
+        if secret is None and not may:
+            return "none", None, name
+        with _quiet():
+            got = _give_email(page, box, email)
+        if got:
+            return *got, name
+    form = not forms.wants_account(page)
     email, secret, new = _password(page, may and not form)
     if form and (secret is None or bad(name)):
         return "form", None, name
@@ -170,19 +205,20 @@ def _lines(page):
 def _send(page, button, css=PASSWORD):
     """Press the button behind these boxes. Returns ok, code, mail, exists, stuck or again (the page still shows them), and what it says."""
     before, new = set(_lines(page)), []
+    there = lambda: page.locator(css).count() > 0 and (css == PASSWORD or not page.locator(PASSWORD).count())  # a password box beside the email is the next step
     forms.press(page, button)
     for _ in range(WAIT):
         page.wait_for_timeout(1000)
         with suppress(Exception):  # the next page may just be coming in
             new = [x for x in _lines(page) if x not in before]
-            if new and (not page.locator(css).count() or any(map(TROUBLE.search, new))):
+            if new and (not there() or any(map(TROUBLE.search, new))):
                 break
     with suppress(Exception):
         page.wait_for_load_state("networkidle", timeout=8000)
     page.wait_for_timeout(1000)
-    new, still = [x for x in _lines(page) if x not in before], page.locator(css).count() > 0
+    new, still = [x for x in _lines(page) if x not in before], there()
     said = next((x[:150] for x in new if TROUBLE.search(x)), None)
-    if css == PASSWORD and page.evaluate(forms.CODE):
+    if css != "[data-aa-code]" and page.evaluate(forms.CODE):
         return "code", None
     if page.evaluate(forms.CAPTCHA):
         return "stuck", "a CAPTCHA; solve it and press the button"

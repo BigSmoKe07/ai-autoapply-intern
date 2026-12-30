@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Page
 
-from autoapply import apply, keys, settings
+from autoapply import accounts, apply, keys, settings
 from tests.test_apply import OPEN, job
 
 URL = "https://career4.successfactors.com/career?company=Acme"
@@ -25,7 +25,8 @@ def site(conn, ctx, monkeypatch):
         new = name not in kept
         return kept.setdefault(name, "Aa1!Aa1!Aa1!Aa1!Aa"), new
     monkeypatch.setattr(keys, "password", password)
-    ctx.route("**/*", lambda r: r.fulfill(path=Path(__file__).parent / "pages" / "signup.html"))
+    pages = Path(__file__).parent / "pages"
+    ctx.route("**/*", lambda r: r.fulfill(path=pages / ("email_first.html" if "adp.com" in r.request.url else "signup.html")))
     settings.save({"accounts": "Yes"})
 
     def open_(want="", url=URL):
@@ -114,3 +115,47 @@ def test_an_error_never_quotes_the_password(site, ctx, monkeypatch):
     with pytest.raises(RuntimeError) as e:
         site()
     assert str(e.value) == "the sign-in stopped: OSError"
+
+
+ADP = "https://myjobs.adp.com/acme/cx/job-details?reqId=1"
+MAILED = ["apply", f"email {ME}"]
+
+
+def test_the_email_comes_first_then_a_mailed_code(site, conn, ctx):
+    got = site("code", ADP)
+    assert got["status"] == "needs_you" and got["note"] == apply.CODE and site.log() == MAILED
+    with pytest.raises(ValueError, match="That code is wrong"):
+        apply.verify(conn, ctx, "sf:1", code="111111")
+    got = apply.verify(conn, ctx, "sf:1", code="246810")
+    assert got["status"] == "open" and got["filled"] == {"First name": "Jordan"} and [q["key"] for q in got["left"]] == ["Favorite color"]
+
+
+@pytest.mark.parametrize("want", ["password", "beside"])
+def test_the_email_comes_first_then_the_saved_password(site, want):
+    settings.save({"accounts": "No"})
+    site.kept["myjobs.adp.com"] = "mine"
+    got = site(want, ADP)
+    assert site.log() == [*MAILED, "password mine"]  # and Apply is not pressed for somebody who is signed in
+    assert got["status"] == "needs_you" and "press Apply" in got["note"]
+
+
+@pytest.mark.parametrize("want, says", [("odd", "something this tool does not know"), ("again", "This email is not valid here.")])
+def test_an_unknown_step_after_the_email_is_left_to_the_user(site, want, says):
+    got = site(want, ADP)
+    assert got["status"] == "needs_you" and says in got["note"] and site.log() == MAILED
+
+
+def test_a_profile_after_the_email_is_filled_like_any_form(site):
+    assert site("profile", ADP)["filled"] == {"First name": "Jordan"}
+
+
+def test_no_email_is_given_without_a_yes_to_accounts(site):
+    settings.save({"accounts": "No"})
+    got = site("code", ADP)
+    assert got["status"] == "needs_you" and got["note"].startswith("the site wants an account") and site.log() == ["apply"]
+
+
+def test_a_form_that_asks_only_for_an_email_is_no_sign_in(ctx):
+    page = ctx.new_page()
+    page.set_content("<h1>Job alerts</h1><label>Email<input></label><button>Continue</button>")
+    assert accounts.asks_email(page) is None

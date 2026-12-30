@@ -159,7 +159,7 @@ def open_(conn, ctx, id, details=boards.details):
 def _enter(page, r, bad):
     """Open the form anywhere but on Workday, through the site's account page if there is one. Returns as accounts.enter() does, or "no form"."""
     found = forms.open_form(page, r["url"])
-    if page.locator(accounts.PASSWORD).count():
+    if page.locator(accounts.PASSWORD).count() or accounts.asks_email(page):
         got, say, name = accounts.enter(page, r, bad)
         if got == "form":
             return "ok", None, name

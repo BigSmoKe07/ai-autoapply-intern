@@ -1,0 +1,33 @@
+<!doctype html><meta charset=utf-8><title>Careers</title>
+<!-- A sign-in that asks for the email first, built like ADP's: the box and its label sit inside a web component. Nothing here is a real site. -->
+<main id=m></main>
+<script>
+  customElements.define('sdf-input', class extends HTMLElement {
+    connectedCallback() { this.attachShadow({mode: 'open'}).innerHTML = '<label for=input>' + this.getAttribute('label') + '</label><input id=input name=sdf-input type=' + (this.getAttribute('type') || 'text') + '>'; }
+    get value() { return this.shadowRoot.querySelector('input').value; }
+  });
+  customElements.define('sdf-button', class extends HTMLElement {
+    connectedCallback() { this.attachShadow({mode: 'open'}).innerHTML = '<div class=button><slot></slot></div>'; this.setAttribute('role', 'button'); }
+  });
+  const want = new URLSearchParams(location.search).get('want'), at = id => document.getElementById(id);
+  const log = x => { localStorage.log = JSON.stringify([...JSON.parse(localStorage.log || '[]'), x]); };
+  const show = html => { m.innerHTML = html; };
+  const profile = () => show('<h1>Create your profile</h1><label>First name *<input></label><label>Favorite color *<input></label><button>Continue</button>');
+  const steps = {
+    profile,
+    code: () => show('<h1>Check your messages</h1><p>It can take a minute.</p><sdf-input id=c label="Verification code"></sdf-input><sdf-button onclick="code()">Verify</sdf-button>'),
+    password: () => show('<h1>Welcome back</h1><sdf-input id=p type=password label=Password></sdf-input><sdf-button onclick="signIn()">Sign in</sdf-button>'),
+    beside: () => { m.insertAdjacentHTML('beforeend', '<p>Now your password</p><sdf-input id=p type=password label=Password></sdf-input><sdf-button onclick="signIn()">Sign in</sdf-button>'); },
+    odd: () => show('<h1>Pick a team first</h1>'),
+    again: () => { m.insertAdjacentHTML('beforeend', '<p>This email is not valid here.</p>'); },
+  };
+  const code = () => { if (at('c').value === '246810') profile(); else if (!at('x')) m.insertAdjacentHTML('beforeend', '<p id=x>That code is wrong.</p>'); };
+  const signIn = () => { log('password ' + at('p').value); localStorage.on = 1; start(); };
+  const mail = () => { log('email ' + at('e').value); steps[want](); };
+  const apply = () => {
+    log('apply');
+    show('<h1>Sign in</h1><p>We will ask you to create a profile if we do not know you.</p><sdf-input id=e label="Email Address"></sdf-input><sdf-button onclick="mail()">Continue</sdf-button><sdf-button>Use phone number</sdf-button>');
+  };
+  const start = () => show((localStorage.on ? '<p>Hello Jordan</p>' : '<button>Sign in</button>') + '<h1>ML Intern</h1><sdf-button onclick="apply()">Apply</sdf-button>');
+  start();
+</script>

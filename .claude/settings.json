@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv run autoapply:*)",
+      "Read(./**)",
+      "Edit(private/tmp/**)",
+      "Edit(private/logs/**)",
+      "Edit(private/profile.md)",
+      "Edit(private/memory.md)"
+    ],
+    "ask": [
+      "Bash(uv run autoapply approve:*)",
+      "Bash(uv run autoapply message approve:*)",
+      "Bash(uv run autoapply schedule:*)",
+      "Edit(private/settings.json)",
+      "Edit(private/answers.json)"
+    ],
+    "deny": [
+      "Read(private/browser/**)",
+      "Bash(uv run autoapply key show:*)"
+    ]
+  }
+}

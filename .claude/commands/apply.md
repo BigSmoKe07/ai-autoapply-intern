@@ -1,0 +1,17 @@
+---
+description: Apply to the jobs you name - resume, letter, form
+argument-hint: <links>
+---
+
+Jobs: $ARGUMENTS
+
+Read `private/memory.md`, `private/profile.md`, `private/answers.json`, `aa settings` and the files in `rules/` first.
+
+1. `aa add '<link>' '<link>'`. When it asks for company and title, read the page and run `aa add --file private/tmp/found.json` with `[{"url", "company", "title", "location", "description"}]`. A company without a link: find the posting on its own careers page.
+2. Say what speaks against a job before you spend time on it: `visa` is "blocked", another season, `warnings`, an application that went out already. The user decides.
+3. `aa pick '<id>' '<id>'`. `aa read '<id>'` where `has_description` is false.
+4. For each job: steps 4 and 5 of `.claude/commands/daily.md`.
+5. Say for each job what is ready and what waits for the user. Then, by their `submit` setting:
+   - `me`: the form is open in its tab. They read it and press Submit, then run /send.
+   - `ask`: `aa review '<id>'`. Show every answer. On a yes to that job: `aa approve '<id>' <code>`, then `aa submit '<id>'`.
+   - `auto`: step 6 of `.claude/commands/daily.md`.

@@ -1,0 +1,376 @@
+"""Finds internships, scores and tailors your resume, fills application forms and drafts outreach.
+
+Commands print JSON. An error prints {"error": ...} and exits with 1. In Claude Code, start with /setup."""
+import argparse
+import getpass
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+from autoapply import (
+    apply,
+    db,
+    doctor,
+    jobs,
+    keys,
+    linkedin,
+    outreach,
+    page,
+    paths,
+    profile,
+    schedule,
+    score,
+    settings,
+    setup_page,
+    tailor,
+    window,
+)
+
+MARKS = ("tailored", "needs_you", "check_first", "applied", "closed", "dropped", "expired", *page.OUTCOMES)
+NEEDS_USER = ("setup", "approve", "message", "linkedin", "key", "schedule", "daily")  # never in the unattended run
+BY_HAND = {"submit", "linkedin_send", "terms_boxes", "signature"}  # what the tool may do in the user's name: changed only on the setup page
+GENERAL = "general"  # in place of a job's id: the resume for no job in particular
+MAX_TEXT = 5000
+
+
+def _json(path, kind):
+    """A file the AI wrote. Only from the private folder, so a command cannot be made to read something else."""
+    if not path:
+        raise ValueError("--file is needed")
+    real = Path(path).resolve()
+    if not real.is_relative_to(paths.home().resolve()):
+        raise ValueError(f"the file must be in {paths.home()}")
+    d = paths.load_json(real)
+    if d is None:
+        raise ValueError(f"no such file: {path}")
+    if not isinstance(d, kind):
+        raise ValueError(f"{path} must hold a JSON {'list' if kind is list else 'object'}")
+    return d
+
+
+def _setup(a):
+    return setup_page.run(open_browser=not a.no_browser)
+
+
+def _doctor(a):
+    found = doctor.checks()
+    return doctor.report(found) if sys.stdout.isatty() else found
+
+
+def _settings(a):
+    if a.change:
+        if any("=" not in c for c in a.change):
+            raise ValueError("write it like per_day=5")
+        new = dict(c.split("=", 1) for c in a.change)
+        if new.keys() & BY_HAND:
+            raise ValueError(f"{', '.join(sorted(new.keys() & BY_HAND))}: the user changes this on the setup page: uv run autoapply setup")
+        settings.save(new)
+    return settings.load()
+
+
+def _profile(a):
+    p = profile.load()
+    return {"file": str(paths.home() / profile.FILE), "problems": profile.problems(p), **{k: [x[key] for x in p[k]] for k, key in profile.KINDS.items()}, "skills": [s["label"] for s in p["skills"]]}
+
+
+def _score(a):
+    posting = a.posting or ""
+    if posting and Path(posting).is_file():
+        posting = Path(posting).read_text(encoding="utf-8")
+    elif posting:
+        posting = db.row(db.connect(), posting)["description"]
+        if not posting:
+            raise ValueError("this job has no description yet; run read first")
+    r = score.score(a.file, a.role or settings.load()["roles"][0], posting)
+    return score.report(r) if sys.stdout.isatty() and not a.json else r
+
+
+def _search(a):
+    return jobs.search(db.connect(), settings.load(), use_web=not a.no_web, use_boards=a.boards)
+
+
+def _add(a):
+    return jobs.add(db.connect(), settings.load(), _json(a.file, list) if a.file else [{"url": u} for u in a.url])
+
+
+def _shortlist(a):
+    conn, st = db.connect(), settings.load()
+    out = []
+    for r in jobs.refresh(conn, jobs.shortlist(conn, st, 2 * a.limit), st):
+        d = db.row(conn, r["id"])
+        out.append({k: d[k] for k in ("id", "company", "title", "location", "url", "role", "visa", "season", "posted", "warnings")} | {"description": (d["description"] or "").strip()[:MAX_TEXT]})
+    out = sorted(out, key=lambda r: not r["description"])[:a.limit]  # what can be read now comes first
+    file = paths.private("tmp", "shortlist.json")
+    paths.save_json(file, out)
+    return {"count": len(out), "file": str(file), "no_description": [r["id"] for r in out if not r["description"]]}
+
+
+def _read(a):
+    with window.attached() as ctx:
+        return jobs.read(db.connect(), ctx, settings.load(), a.id)
+
+
+def _fit(a):
+    items = _json(a.file, list)
+    stale = jobs.save_fit(db.connect(), items)
+    return {"scored": len(items) - len(stale), "not_new": stale}
+
+
+def _pick(a):
+    conn = db.connect()
+    return jobs.choose(conn, a.id) if a.id else jobs.pick(conn, settings.load(), a.n, a.min_fit)
+
+
+def _show(a):
+    return {**dict(db.row(db.connect(), a.id)), "files": tailor.files(a.id)}
+
+
+def _resume(a):
+    if a.id == GENERAL:
+        return tailor.build(GENERAL, _json(a.file, dict), settings.load()["roles"][0])
+    conn = db.connect()
+    r = db.row(conn, a.id)
+    if r["status"] not in ("picked", "tailored", *apply.OPEN):
+        raise ValueError(f"{a.id} is {r['status']}; only a picked job gets a resume")
+    out = tailor.build(a.id, _json(a.file, dict), r["role"] or settings.load()["roles"][0], r["description"] or "")
+    if out["pdf"]:
+        conn.execute("UPDATE postings SET status='tailored' WHERE id=? AND status='picked'", (a.id,))
+        conn.commit()
+    return out
+
+
+def _cover(a):
+    db.row(db.connect(), a.id)
+    return tailor.cover(a.id, _json(a.file, dict)["text"])
+
+
+def _form(a):
+    conn = db.connect()
+    with window.attached() as ctx:
+        if a.action == "verify":
+            return apply.verify(conn, ctx, a.id, a.url or "")
+        if a.action == "fill":
+            return apply.fill(conn, ctx, a.id, _json(a.file, dict) if a.file else {})
+        return {"open": apply.open_, "password": apply.password, "fields": apply.fields, "next": apply.next_, "done": apply.done}[a.action](conn, ctx, a.id)
+
+
+def _review(a):
+    with window.attached() as ctx:
+        return apply.review(db.connect(), ctx, a.id)
+
+
+def _approve(a):
+    with window.attached() as ctx:
+        return apply.approve(db.connect(), ctx, a.id, a.code)
+
+
+def _submit(a):
+    with window.attached() as ctx:
+        return apply.submit(db.connect(), ctx, a.id)
+
+
+def _mark(a):
+    conn = db.connect()
+    return apply.outcome(conn, a.id, a.status) if a.status in page.OUTCOMES else apply.mark(conn, a.id, a.status, a.note)
+
+
+def _sync(a):
+    with window.attached() as ctx:
+        return apply.sync(db.connect(), ctx)
+
+
+def _today(a):
+    with window.attached() as ctx:
+        return page.show(db.connect(), ctx, settings.load()["submit"])
+
+
+def _track(a):
+    return page.track(db.connect())
+
+
+def _export(a):
+    return page.export(db.connect(), a.file or paths.private("applications.csv"))
+
+
+def _ask(a):
+    conn = db.connect()
+    if a.action != "list" and not (a.text or "").strip():
+        raise ValueError("the question is needed")
+    if a.action == "add":
+        conn.execute("INSERT OR IGNORE INTO questions (text, asked) VALUES (?, ?)", (a.text, db.today()))
+    elif a.action == "done":
+        conn.execute("DELETE FROM questions WHERE text=?", (a.text,))
+    elif a.action == "later":  # not asked again, and still known to be open
+        conn.execute("UPDATE questions SET later=1 WHERE text=?", (a.text,))
+    conn.commit()
+    return [r["text"] for r in conn.execute("SELECT text FROM questions WHERE later=0 ORDER BY asked")]
+
+
+def _contact(a):
+    conn = db.connect()
+    if a.action == "replied":
+        outreach.replied(conn, a.id)
+        return {"replied": a.id}
+    if a.action == "open":  # written to and no answer yet, for the inbox check
+        return [dict(r) for r in conn.execute("SELECT DISTINCT c.id, c.name, c.company, c.email FROM contacts c JOIN messages m"
+                                              " ON m.contact_id=c.id WHERE m.status='sent' AND c.replied=0 AND c.email IS NOT NULL")]
+    keep = ("company", "name", "role", "why", "email", "email_source", "linkedin_url")
+    return _each(_json(a.file, list), lambda d: {"id": outreach.add_contact(conn, **{k: d.get(k) or None for k in keep}), "name": d["name"]})
+
+
+def _each(items, fn):
+    """One refused item must not lose the rest."""
+    out = []
+    for d in items:
+        try:
+            out.append(fn(d))
+        except (ValueError, KeyError, AttributeError) as e:
+            out.append({"item": d, "error": f"missing {e}" if isinstance(e, KeyError) else str(e)})
+    return out
+
+
+def _draft(a):
+    conn, today = db.connect(), db.today()
+    if a.action == "followups":
+        return outreach.due_followups(conn, today)
+    keep = ("contact_id", "posting_id", "channel", "subject", "kind")
+    return _each(_json(a.file, list), lambda d: {"id": outreach.queue(conn, today=today, body=d.get("body") or "", **{k: d[k] for k in keep if k in d})})
+
+
+def _message(a):
+    conn, today = db.connect(), db.today()
+    if a.action == "ready":
+        outreach.restart(conn)
+        return outreach.ready(conn, today)
+    if not a.ids:
+        raise ValueError("which message? give its id")
+    if a.action == "approve":
+        outreach.approve(conn, a.ids, today)
+    elif a.action == "drop":
+        outreach.drop(conn, a.ids)
+    elif a.action == "claim":
+        return outreach.claim(conn, a.ids[0], today)
+    else:
+        outreach.finish(conn, a.ids[0], a.action == "sent", today)
+    return {a.action: a.ids}
+
+
+def _linkedin(a):
+    if not settings.load()["linkedin_send"]:
+        raise ValueError("LinkedIn is turned off in the settings; read the warning in the README before you turn it on")
+    if a.action == "login":
+        with window.attached() as ctx:
+            linkedin.login(ctx)
+        return {"signed_in": True}
+    conn = db.connect()
+    if a.action == "check":
+        linkedin.signed_in()
+        return linkedin.accepted(conn)
+    m = conn.execute("SELECT channel FROM messages WHERE id=?", (a.id,)).fetchone()
+    if m is None or m["channel"] == "email":
+        raise ValueError(f"no LinkedIn message with the id {a.id}")
+    linkedin.signed_in()  # before the claim, which can be made only once
+    last = paths.private("tmp", "linkedin_sent")
+    if last.exists():  # at most one a minute
+        time.sleep(max(0, min(60, 60 - (time.time() - last.stat().st_mtime))))
+    m = outreach.claim(conn, a.id, db.today())
+    last.touch()
+    why = linkedin.invite(m["linkedin_url"], m["name"]) if m["channel"] == "linkedin_invite" else linkedin.message(m["linkedin_url"], m["name"], m["body"])
+    outreach.finish(conn, a.id, why is None, db.today())
+    return {"id": a.id, "sent": why is None, "why": why}
+
+
+def _key(a):
+    if a.action == "list":
+        return keys.names()
+    if not a.name:
+        raise ValueError("which one? See: uv run autoapply key list")
+    if a.action == "delete":
+        keys.delete(a.name)
+        return {"deleted": a.name}
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        raise ValueError("run this in your own terminal, so the secret stays out of the chat")
+    if a.action == "show":
+        return keys.get(a.name) or "not saved"
+    secret = getpass.getpass(f"{a.name} (not shown as you type): ").strip()
+    if not secret:
+        raise ValueError("nothing typed, nothing saved")
+    keys.save(a.name, secret)
+    return {"saved": a.name}
+
+
+def _daily(a):
+    return schedule.run()
+
+
+def _schedule(a):
+    return schedule.set_(a.action == "on", a.at)
+
+
+def parser():
+    p = argparse.ArgumentParser(prog="autoapply", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True, metavar="command")
+
+    def cmd(name, fn, help, *args):
+        s = sub.add_parser(name, help=help, description=help)
+        s.set_defaults(fn=fn)
+        for flags, kw in args:
+            s.add_argument(*flags, **kw)
+    arg = lambda *flags, **kw: (flags, kw)
+    id_, file = arg("id", help="the job's id"), arg("--file", help="a JSON file in the private folder")
+    cmd("setup", _setup, "open the setup page", arg("--no-browser", action="store_true", help="print the link and do not open it"))
+    cmd("doctor", _doctor, "check what is installed and what is missing")
+    cmd("settings", _settings, "show the settings, or change some: settings per_day=5", arg("change", nargs="*"))
+    cmd("profile", _profile, "check private/profile.md")
+    cmd("score", _score, "score a resume from 0 to 100 and say what to fix", arg("file", help="PDF, text or Markdown"), arg("--role", choices=tuple(paths.data("roles.json")), help="the kind of job it is for"),
+        arg("--posting", help="score the keywords against one job: its id, or a text file"), arg("--json", action="store_true"))
+    cmd("search", _search, "find new jobs", arg("--no-web", action="store_true", help="skip the web search"), arg("--boards", action="store_true", help="also read the board of every company on the lists; takes some minutes"))
+    cmd("add", _add, "add jobs by link", arg("url", nargs="*"), file)
+    cmd("shortlist", _shortlist, "write the best new jobs to private/tmp/shortlist.json", arg("--limit", type=int, default=40))
+    cmd("read", _read, "read a posting from its page, when the shortlist has no description", id_)
+    cmd("fit", _fit, "save how well each job fits", file)
+    cmd("pick", _pick, "pick today's jobs, best fit first, or the ones you name", arg("id", nargs="*"), arg("--n", type=int), arg("--min-fit", type=int, default=60))
+    cmd("show", _show, "everything known about a job", id_)
+    cmd("resume", _resume, "build the resume for a job, or with the id \"general\" one for no job in particular", id_, file)
+    cmd("cover", _cover, "build the cover letter for a job", id_, file)
+    cmd("form", _form, "work on a job's form in the browser window", arg("action", choices=("open", "fields", "fill", "next", "done", "password", "verify")), id_, file, arg("--url", help="for verify: the link from the email"))
+    cmd("review", _review, "show what a filled form would send", id_)
+    cmd("approve", _approve, "say yes to exactly the answers that review showed", id_, arg("code"))
+    cmd("submit", _submit, "send an application, when the settings allow it", id_)
+    cmd("mark", _mark, "set a job's status, or the answer you got", id_, arg("status", choices=MARKS), arg("--note"))
+    cmd("sync", _sync, "read the open tabs: which applications went out")
+    cmd("today", _today, "write and open the today page")
+    cmd("track", _track, "applications and answers so far")
+    cmd("export", _export, "every application as CSV", arg("file", nargs="?"))
+    cmd("ask", _ask, "questions for the user", arg("action", choices=("add", "done", "later", "list")), arg("text", nargs="?"))
+    cmd("contact", _contact, "people at a company", arg("action", choices=("add", "open", "replied")), arg("id", type=int, nargs="?"), file)
+    # drafting and sending are separate commands, so the daily run can be allowed one and not the other
+    cmd("draft", _draft, "save message drafts, or list due follow-ups", arg("action", choices=("add", "followups")), file)
+    cmd("message", _message, "approve and record messages", arg("action", choices=("ready", "approve", "drop", "claim", "sent", "failed")), arg("ids", type=int, nargs="*"))
+    cmd("linkedin", _linkedin, "sign in, find accepted invites, send one approved message", arg("action", choices=("login", "check", "send")), arg("id", type=int, nargs="?"))
+    cmd("key", _key, "keys and site passwords in the system's password store", arg("action", choices=("set", "show", "list", "delete")), arg("name", nargs="?"))
+    cmd("daily", _daily, "one daily run, now")
+    cmd("schedule", _schedule, "turn the daily run on or off", arg("action", choices=("on", "off")), arg("--at", default="08:30", help="such as 08:30"))
+    return p
+
+
+def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):  # a Windows console may not know every letter
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    a = parser().parse_args(argv)
+    try:
+        if os.environ.get(schedule.ALONE) and (a.cmd in NEEDS_USER or a.cmd == "settings" and a.change or a.cmd == "submit" and settings.load()["submit"] != "auto"):
+            raise ValueError("the daily run may not do this; it needs the user")
+        out = a.fn(a)
+    except Exception as e:  # the AI reads this: one line, no traceback
+        text = f"missing {e}" if isinstance(e, KeyError) else (str(e).splitlines() or [type(e).__name__])[0]
+        print(json.dumps({"error": text}, ensure_ascii=False))
+        sys.exit(1)
+    print(out if isinstance(out, str) else json.dumps(out, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

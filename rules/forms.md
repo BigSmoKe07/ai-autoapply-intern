@@ -18,7 +18,7 @@ To read the page again use `aa form fields '<id>'`. `form open` loads it anew an
 - "How did you hear about us": the company's website, or a job board. Never a person, a fair or an event the user did not name.
 - Dates as the form shows them. When a day is demanded and unknown: the 1st.
 - Consent to texts or marketing: the setup answer, else No.
-- Terms, privacy and accuracy boxes: only when `terms_boxes` is on. A typed signature: only when `signature` is on. Else they wait for the user.
+- Required boxes on terms, privacy, data use and accuracy: only when `terms_boxes` is on. A typed signature: only when `signature` is on. Else they wait for the user.
 - A required question with no answer in the user's files: leave it empty. `form done` then says what is missing. When it would come up again: `aa ask add "<question>"`.
 - Never tick a statement that is false, such as "I did not use AI".
 - A rule that shuts the user out, or that they should weigh: `aa mark '<id>' check_first --note "<the rule>"` and leave the tab open.

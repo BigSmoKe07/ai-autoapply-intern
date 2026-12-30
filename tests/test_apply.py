@@ -262,6 +262,12 @@ def test_cli_errors_are_one_line_of_json_and_files_stay_private(conn, capsys, tm
     assert "turned off" in run(capsys, "linkedin", "check")
 
 
+def test_one_bad_item_does_not_lose_the_rest(conn, home, capsys):
+    (home / "messages.json").write_text(json.dumps([{"channel": "email"}, "text", {"contact_id": 1, "posting_id": "g:1", "channel": "email"}]))
+    cli.main(["draft", "add", "--file", str(home / "messages.json")])
+    assert [bool(r["error"]) for r in json.loads(capsys.readouterr().out)] == [True] * 3
+
+
 def test_the_daily_run_cannot_do_what_needs_the_user(conn, capsys, monkeypatch):
     monkeypatch.setenv("AUTOAPPLY_UNATTENDED", "1")
     for args in (["add", "https://x.test"], ["approve", "g:1", "x"], ["message", "approve", "1"], ["linkedin", "send", "1"], ["key", "list"], ["schedule", "off"], ["settings", "per_day=50"], ["submit", "g:1"], ["setup"]):

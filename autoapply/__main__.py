@@ -231,7 +231,7 @@ def _each(items, fn):
     for d in items:
         try:
             out.append(fn(d))
-        except (ValueError, KeyError, AttributeError) as e:
+        except (ValueError, KeyError, AttributeError, TypeError) as e:
             out.append({"item": d, "error": f"missing {e}" if isinstance(e, KeyError) else str(e)})
     return out
 

@@ -5,16 +5,17 @@ import json
 import re
 from datetime import datetime, timedelta
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import urlparse
 
-from autoapply import answers, boards, db, forms, keys, paths, profile, settings, tailor, window, workday
+from autoapply import accounts, answers, boards, db, forms, paths, profile, settings, tailor, window, workday
 
-SF_HOSTS = (".successfactors.com", ".successfactors.eu", ".sapsf.com", ".sapsf.eu")
 TAB_DAYS, GONE_DAYS = 7, 14
 OPEN = ("filled", "needs_you", "check_first")  # these jobs have a tab
 NEXT = ("next", "continue", "save and continue", "save & continue")
-VERIFY = "Workday wants the account confirmed by email"
-WHY = {"verify": VERIFY, "exists": "an account exists and the saved password does not open it", "stuck": "the sign-in page did not look as expected"}
+VERIFY, MAIL, CODE = "Workday wants the account confirmed by email", "the site has mailed a link to confirm the account", "the site has mailed a code"
+WHY = {"verify": VERIFY, "mail": MAIL, "code": CODE, "exists": "an account exists and the saved password does not open it", "stuck": "the sign-in page did not look as expected",
+       "none": "the site wants an account; sign in there yourself. The tool makes one only when you allow that on the setup page, and only in job systems it knows",
+       "no form": "no form found on the page; it may need a sign-in, or you to press Apply"}
 OWN = "a legal or personal question, a consent or a signature that no saved answer settles; the user answers it in the tab, or on the setup page when it has that question"
 UNCLEAR = "Submit was pressed but no confirmation showed; look at the tab before you do anything else"
 DONE = re.compile(r"application (?:has been |was )(?:successfully )?(?:submitted|received)|(?:^|\n)\W*application (?:submitted|received)\W*(?:\n|$)|thank(?:s| you) for (?:applying|your application|submitting)"
@@ -134,42 +135,67 @@ def open_(conn, ctx, id, details=boards.details):
     conn.execute("UPDATE postings SET tab=?, status='tailored', note=NULL, filled_at=NULL, approved=NULL WHERE id=?", (window.tab_id(page), id))
     conn.commit()
     _record(id).unlink(missing_ok=True)
+    ask = lambda name: f"{r['company']}: you already have an account there. Save its password with: uv run autoapply key set \"{name}\""
+    # while that question is open the saved password is known to be wrong: more tries could lock the account
+    bad = lambda name: conn.execute("SELECT 1 FROM questions WHERE text=?", (ask(name),)).fetchone() is not None
     if workday.is_workday(r["url"]):
-        email = answers.load().get("email") or profile.load()["email"]
-        # while this question is open the saved password is known to be wrong: more tries could lock the account
-        ask = f"{r['company']}: you already have a Workday account there. Save its password with: uv run autoapply key set \"{workday.site(r['url'])}\""
-        got = workday.open_form(page, r["url"], email, sign_in=not conn.execute("SELECT 1 FROM questions WHERE text=?", (ask,)).fetchone())
-        if got in ("guest", "exists"):
-            conn.execute("INSERT OR IGNORE INTO questions (text, asked) VALUES (?, ?)", (ask, db.today()))
-            conn.commit()
-        if got == "closed":
-            page.close()
-            return mark(conn, id, "closed")
-        if got not in ("ok", "guest"):
-            return mark(conn, id, "needs_you", WHY[got])
-    elif not forms.open_form(page, r["url"]):
-        return mark(conn, id, "needs_you", "no form found on the page; it may need a sign-in, or you to press Apply")
+        name = workday.site(r["url"])
+        got, say = workday.open_form(page, r["url"], answers.load().get("email") or profile.load()["email"], sign_in=not bad(name), make=settings.load()["accounts"]), None
+    else:
+        got, say, name = _enter(page, r, bad)
+    if got in ("guest", "exists"):
+        conn.execute("INSERT OR IGNORE INTO questions (text, asked) VALUES (?, ?)", (ask(name), db.today()))
+        conn.commit()
+    if got == "closed":
+        page.close()
+        return mark(conn, id, "closed")
+    if got not in ("ok", "guest"):
+        return mark(conn, id, "needs_you", ": ".join(filter(None, (WHY[got], say))))
     return {"id": id, "status": "open", "url": page.url, **_page(page, r)}
+
+
+def _enter(page, r, bad):
+    """Open the form anywhere but on Workday, through the site's account page if there is one. Returns as accounts.enter() does, or "no form"."""
+    found = forms.open_form(page, r["url"])
+    if page.locator(accounts.PASSWORD).count():
+        got, say, name = accounts.enter(page, r, bad)
+        if got == "form":
+            return "ok", None, name
+        if got != "ok":
+            return got, say, name
+        if page.locator(accounts.PASSWORD).count() or not page.locator(forms.FILES).count():  # signed in, but not at the form
+            found = forms.open_form(page, r["url"])
+            if forms.wants_account(page):
+                return "stuck", "it asks to sign in again", name
+    return "ok" if found else "no form", None, None
 
 
 def _page(page, r):
     """Fill the page that shows: on Workday's experience page from the resume, elsewhere from the saved answers."""
     left, chose, step = [], {}, workday.step(page)
+    if not step:
+        accounts.fill_password(page)
     if step == "My Experience":
         data, pdf = tailor.saved(r["id"]), tailor.files(r["id"])["Resume"]
         if not workday.has_experience(page, data) or forms.missing(page):  # or a first try stopped halfway
             left = workday.fill_experience(page, data, pdf, chose)
-    return {**({"step": step} if step else {}), **_auto(page, r), **({"check": chose} if chose else {}), **({"not_entered": left} if left else {})}
+    return {**({"step": step} if step else {}), **({"waits_for": CODE} if not step and page.evaluate(forms.CODE) else {}), **_auto(page, r), **({"check": chose} if chose else {}), **({"not_entered": left} if left else {})}
 
 
-def verify(conn, ctx, id, link):
-    """Open the confirmation link Workday mailed for this account, then sign in."""
-    r = db.row(conn, id)
-    if r["note"] != VERIFY:
+def verify(conn, ctx, id, link="", code=""):
+    """Do what the site's mail asks for, open its link or type its code, then go on with the form."""
+    r, page = db.row(conn, id), _tab(conn, ctx, id)
+    if code:
+        accounts.type_code(page, code)
+        if forms.has_form(page) and not forms.wants_account(page):
+            conn.execute("UPDATE postings SET status='tailored', note=NULL WHERE id=?", (id,))
+            conn.commit()
+            return {"id": id, "status": "open", "url": page.url, **_page(page, r)}
+        return open_(conn, ctx, id)
+    if r["note"] not in (VERIFY, MAIL):
         raise ValueError(f"{id} is not waiting for an account confirmation")
-    if not workday.is_activation(link, r["url"]):
-        raise ValueError("not this employer's Workday confirmation link")
-    page = _tab(conn, ctx, id)
+    if not (workday.is_activation(link, r["url"]) if r["note"] == VERIFY else urlparse(link)[:2] == ("https", urlparse(page.url).netloc)):
+        raise ValueError("this link does not go to the site that wants the account confirmed")
     page.goto(link, wait_until="domcontentloaded")
     page.wait_for_timeout(6000)
     return open_(conn, ctx, id)
@@ -195,24 +221,6 @@ def fill(conn, ctx, id, given):
     out["failed"] = {**out["failed"], **dict.fromkeys(guarded - own.keys(), OWN)}
     _note_answers(page, id)
     return {"id": id, **out}
-
-
-def password(conn, ctx, id):
-    """Type this employer's saved password into a SuccessFactors sign-up or sign-in page. The user presses the button."""
-    page = _tab(conn, ctx, id)
-    u = urlparse(page.url)
-    if u.scheme != "https" or not (u.hostname or "").endswith(SF_HOSTS):  # never type a password anywhere else
-        raise ValueError("not a SuccessFactors page")
-    company, boxes = parse_qs(u.query).get("company"), page.locator("input[type=password]:visible")
-    if not company or not boxes.count():
-        raise ValueError("no password box on this page")
-    secret, new = keys.password(f"SuccessFactors - {company[0]}")
-    try:
-        for b in boxes.all():
-            b.fill(secret)
-    except Exception as e:  # Playwright puts typed values in its messages
-        raise RuntimeError(f"the password did not go in: {type(e).__name__}") from None
-    return {"id": id, "password": "made and saved" if new else "the saved one"}
 
 
 def _next_button(page):
@@ -246,6 +254,10 @@ def _open_ends(page, id):
         out.append(f"stopped at the page {step!r}")
     if not step and not forms.has_form(page):
         out.append("the form is not on the page")
+    if not step and page.evaluate(forms.CODE):
+        out.append(CODE)
+    if not step and page.evaluate(forms.UNREAD):
+        out.append("the data privacy statement; read and accept it")
     if not step and Path(tailor.files(id)["Resume"]).name not in json.dumps(paths.load_json(_record(id), {})):
         out.append("the resume went in nowhere; look if this is the application form at all")
     if not step and _next_button(page):

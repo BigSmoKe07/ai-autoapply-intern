@@ -38,7 +38,7 @@ def test_only_real_workday_hosts():
 
 def test_password_is_not_asked_for_on_another_site(page, monkeypatch):
     monkeypatch.setattr(keys, "password", lambda *a: pytest.fail("asked for a password"))
-    assert workday._sign_in(page, "jordan.rivera@example.edu") == "stuck"
+    assert workday._sign_in(page, "jordan.rivera@example.edu", True) == "stuck"
 
 
 def test_picking_a_heading_is_not_an_answer(page):
@@ -83,7 +83,10 @@ def test_a_sign_up_that_failed_halfway_is_finished_with_the_saved_password(page,
     monkeypatch.setattr(workday, "is_workday", lambda u: True)
     monkeypatch.setattr(workday, "_tenant", lambda u: "acme")
     monkeypatch.setattr(keys, "password", lambda *a: ("pw", False))
-    assert workday._sign_in(page, "jordan.rivera@example.edu") == "ok" and page.evaluate("made") == 1
+    page_after = page.content()
+    assert workday._sign_in(page, "jordan.rivera@example.edu", False) == "exists" and page.evaluate("made") == 0  # the user makes the accounts
+    page.set_content(page_after)
+    assert workday._sign_in(page, "jordan.rivera@example.edu", True) == "ok" and page.evaluate("made") == 1
 
 
 def test_an_employer_that_demands_an_account_gets_one_sign_in(page, monkeypatch):
@@ -91,6 +94,6 @@ def test_an_employer_that_demands_an_account_gets_one_sign_in(page, monkeypatch)
       <div data-automation-id=progressBarActiveStep>current step 1 of 7
 Create Account/Sign In</div><input type=password data-automation-id=password>""")
     monkeypatch.setattr(workday, "_visit", lambda page, form: None)
-    monkeypatch.setattr(workday, "_sign_in", lambda page, user: "ok")
+    monkeypatch.setattr(workday, "_sign_in", lambda page, user, make: "ok")
     assert workday.open_form(page, "https://acme.wd1.myworkdayjobs.com/x/job/A/B_R1", "jordan.rivera@example.edu") == "ok"
     assert not page.evaluate("window.popup")

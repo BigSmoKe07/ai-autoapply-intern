@@ -50,26 +50,30 @@ def _visit(page, form):
         page.wait_for_timeout(1000)
 
 
-def open_form(page, url, username, sign_in=True):
-    """Open the application behind a Workday posting and sign in. Returns ok, guest, verify, exists, closed or stuck.
-    guest: the form is open without an account. sign_in=False: the saved password is known not to work, so it is not tried."""
+def open_form(page, url, username, sign_in=True, make=True):
+    """Open the application behind a Workday posting and sign in. Returns ok, guest, verify, exists, none, closed or stuck.
+    guest: the form is open without an account, and the saved password did not work. none: no password saved, and make is off.
+    sign_in=False: the saved password is known not to work, so it is not tried. make=False: open no new account."""
     if not is_workday(url):
         raise ValueError(f"not a Workday address: {url}")
     form = re.sub(r"/apply(/.*)?$", "", url.split("?")[0].rstrip("/")) + "/apply/applyManually"
     _visit(page, form)
+    got = None
     if step(page) and is_guest(page) and sign_in and not _at(page, "password").count():  # sign in all the same: a guest's form is gone after some idle time
         forms.press(page, _at(page, "utilityButtonSignIn").first)
         page.wait_for_timeout(4000)
         _with_email(page)
-        if _at(page, "password").count() and _sign_in(page, username) == "verify":
+        if _at(page, "password").count():
+            got = _sign_in(page, username, make)
+        if got == "verify":
             return "verify"
         _visit(page, form)
     if step(page) and not _at(page, "password").count() and step(page).casefold() not in ("create account/sign in", "sign in"):
-        return "guest" if is_guest(page) else "ok"
+        return "guest" if is_guest(page) and got != "none" else "ok"
     _with_email(page)
     if not _at(page, "password").count():
         return "closed" if re.search(r"no longer available|doesn't exist|page you are looking for", _text(page), re.I) else "stuck"
-    return _sign_in(page, username) if sign_in else "exists"
+    return _sign_in(page, username, make) if sign_in else "exists"
 
 
 def _with_email(page):
@@ -135,14 +139,16 @@ def _create(page, username, secret):
     return "verify" if re.search(r"verify your (email|account)|verification (code|email)", _text(page), re.I) else "ok"
 
 
-def _sign_in(page, username):
+def _sign_in(page, username, make):
     if not is_workday(page.url):  # never type a password anywhere else
         return "stuck"
-    secret, new = keys.password(site(page.url))
+    secret, new = keys.password(site(page.url), f"https://{urlparse(page.url).hostname}", username, make)
+    if secret is None:
+        return "none"
     try:
         got = "exists" if new else _log_in(page, username, secret)
         # a saved password that does not work may come from a sign-up that failed halfway: finish it once
-        return _create(page, username, secret) if got == "exists" else got
+        return _create(page, username, secret) if got == "exists" and make else got
     except forms.Refused:
         raise
     except Exception as e:  # Playwright puts typed values in its messages

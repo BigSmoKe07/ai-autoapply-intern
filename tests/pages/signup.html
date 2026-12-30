@@ -1,0 +1,61 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A stand-in for a careers site that wants an account</title>
+<input type="hidden" name="career_company" value="Acme">
+<div id="d"></div>
+<script>
+const want = new URLSearchParams(location.search).get('want'), read = k => JSON.parse(localStorage[k] || 'null');
+const note = x => { localStorage.log = JSON.stringify([...(read('log') || []), x]); };  // every press that would reach the site
+const show = html => { d.innerHTML = html; };
+const box = (id, label, type = 'text') => '<p><label for=' + id + '>' + label + ' *</label><input id=' + id + ' type=' + type + '></p>';
+const tick = (id, label) => '<p><input id=' + id + ' type=checkbox checked><label for=' + id + '>' + label + '</label></p>';
+
+function signin(say) {
+  show('<p>' + (say || '') + '</p>' + box('username', 'Email Address:') + box('pw', 'Password:', 'password')
+    + '<button onclick="enter()">Sign In</button> <a href="javascript:signup()">Create an account</a>');
+}
+function enter() {
+  note('sign in');
+  const a = read('account');
+  a && a.email === username.value && a.password === pw.value ? form() : signin('Invalid email or password.');
+}
+function signup() {
+  show('<a href="javascript:signin()">Please sign in</a>' + box('email', 'Email Address:') + box('email2', 'Retype Email Address:')
+    + box('pw', 'Choose Password:', 'password') + box('pw2', 'Retype Password:', 'password') + box('first', 'First Name:') + box('last', 'Last Name:')
+    + '<p><label for=land>Country/Region of Residence: *</label><select id=land><option value="">- Select -</option><option>United States</option><option>United States Minor Outlying Islands</option></select></p>'
+    + '<fieldset><legend>Make My Profile Visible to: *</legend><label><input type=radio name=who value=all>Any company recruiter worldwide</label>'
+    + '<label><input type=radio name=who value=few>Only recruiters managing jobs I apply to</label></fieldset>'
+    + tick('mails', 'Notification:') + tick('news', 'Hear more about career opportunities')
+    + (want === 'extra' ? box('badge', 'Employee number') : '')
+    + '<p><a id=dataPrivacyId href="javascript:statement()">Read and accept the data privacy statement.</a><input type=hidden id=fbclc_dpcsId></p>'
+    + '<button id=fbclc_createAccountButton onclick="make()">Create Account</button>'
+    + (want === 'captcha' ? '<iframe title="captcha" src="about:blank" width=300 height=80></iframe>' : ''));
+}
+function statement() {  // as on the real one, it opens only for a country
+  if (land.value) d.insertAdjacentHTML('beforeend', '<div role=dialog><p>We keep your data.</p><button onclick="fbclc_dpcsId.value=1;this.parentNode.remove()">Accept</button><button>Decline</button></div>');
+}
+function make() {
+  note('create');
+  if (want === 'taken') return signin('This email address is already registered.');
+  localStorage.account = JSON.stringify({email: email.value, again: email2.value === email.value && pw2.value === pw.value, password: pw.value, name: first.value + ' ' + last.value,
+    land: land.value, who: document.querySelector('[name=who]:checked').value, mails: mails.checked, news: news.checked, statement: fbclc_dpcsId.value});
+  if (want === 'mail') { localStorage.account = 'null'; show('<h1>Check your email</h1><p>Open the link in it to verify your account.</p>'); }
+  else if (want === 'code' || want === 'six') ask();
+  else form();
+}
+function ask(say) {
+  show('<h1>Enter the code we sent you</h1><p>' + (say || '') + '</p>' + (want === 'six' ? '<input maxlength=1 size=1>'.repeat(6) : box('otp', 'Verification code'))
+    + '<button onclick="check()">Verify</button>');
+}
+function check() {
+  note('verify');
+  [...d.querySelectorAll('input')].map(e => e.value).join('') === '123456' ? form() : ask('That code is wrong.');
+}
+function form(inside) {
+  if (!inside) localStorage.on = 1;
+  show('<p><label for=cv>Resume *</label><input id=cv type=file></p>' + box('name', 'First Name') + (inside ? box('pw', 'Choose Password:', 'password') + box('pw2', 'Retype Password:', 'password') : '')
+    + '<button id=fbqa_apply onclick="note(\'apply\')">Apply</button>');
+}
+if (location.pathname === '/verified') localStorage.on = 1;
+if (want === 'form') form(true); else if (localStorage.on) form(); else signin();
+</script>

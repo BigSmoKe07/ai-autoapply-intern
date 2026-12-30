@@ -431,3 +431,34 @@ def test_nothing_but_apply_can_press_submit():
     calls = [f"{f.name}: {line.strip()}" for f in Path(forms.__file__).parent.glob("*.py") for line in f.read_text(encoding="utf-8").splitlines() if "forms.submit(" in line]
     assert calls == ["apply.py: forms.submit(page, button)"]
     assert not {label for label in forms.SUBMIT if label not in ("apply", "apply now")} & forms.ALLOWED
+
+
+OPENS = "document.body.innerHTML='<label>Name<input></label>'"
+
+
+@pytest.mark.parametrize("html", [
+    f'<a href="/talentcommunity/apply/1/?locale=en_US" onclick="event.preventDefault();{OPENS}">Apply now »</a>',
+    f"""<a href="#" role=button onclick="document.title='menu'">Apply now</a><a role=button href="/talentcommunity/apply/1/" onclick="event.preventDefault();{OPENS}">Apply now</a>""",
+    f"""<button href="/talentcommunity/apply/1/" onclick="m.hidden=false">Apply now</button><div role=menu id=m hidden><a role=menuitem class=applyOption href="#" onclick="{OPENS}">Apply Now</a></div>"""])
+def test_a_job_page_with_a_search_box_is_not_the_form(page, html):
+    page.route("**/*", lambda r: r.fulfill(content_type="text/html; charset=utf-8", body="<h1>Intern</h1><label>Search by Keyword <input></label>" + html))
+    assert forms.open_form(page, "https://jobs.acme.example/job/1") is True and [q["key"] for q in forms.read(page)] == ["Name"] and page.title() == ""
+
+
+def test_the_way_without_an_account_is_taken(page):
+    page.route("**/*", lambda r: r.fulfill(content_type="text/html", body=f"""<div id=a><button onclick="a.innerHTML='<button>Sign in</button>'+b.innerHTML">Apply</button></div>
+      <template id=b><button onclick="{OPENS}">Apply without an Account</button></template>"""))
+    assert forms.open_form(page, "https://jobs.dayforcehcm.com/en-US/acme/jobs/1") is True
+
+
+def test_words_that_make_an_account_or_confirm_a_code_are_pressed_only_there(page):
+    register, verify = '<button onclick="document.title+=1">Register</button>', '<button onclick="document.title+=2">Verify</button>'
+    for html, ok in (('<label>Password<input type=password></label>', "1"), ('<label>Password<input type=password></label><input type=file>', ""), ('<label>Name<input></label>', ""),
+                     ('<label>Verification code<input></label>', "2"), ('<label>Zip code<input></label>', ""), ('<label>Promo access code<input></label>', "")):
+        page.set_content(html + register + verify)
+        for b in page.get_by_role("button").all():
+            try:
+                forms.press(page, b)
+            except forms.Refused:
+                continue
+        assert page.title() == ok, html

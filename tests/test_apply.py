@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from autoapply import __main__ as cli
-from autoapply import apply, db, forms, keys, outreach, page, settings, tailor, window
+from autoapply import apply, db, forms, outreach, page, settings, tailor, window
 
 PAGES = (Path(__file__).parent / "pages").as_uri()
 NOW = datetime(2026, 12, 24, 9)
@@ -268,7 +268,7 @@ def test_sync(conn, ctx):
 def test_a_wrong_workday_password_is_tried_once_then_asked_about(conn, ctx, monkeypatch):
     job(conn, "w:1", url="https://acme.wd5.myworkdayjobs.com/x/job/A/B_R1")
     tries = []
-    monkeypatch.setattr(apply.workday, "open_form", lambda page, url, user, sign_in: tries.append((user, sign_in)) or "guest")
+    monkeypatch.setattr(apply.workday, "open_form", lambda page, url, user, sign_in, make: tries.append((user, sign_in)) or "guest")
     monkeypatch.setattr(apply, "_page", lambda page, r: {})
     for _ in range(2):
         assert apply.open_(conn, ctx, "w:1", OPEN)["status"] == "open"
@@ -287,21 +287,6 @@ def test_a_guest_form_at_review_is_ready_and_a_question_put_off_is_not_shown(con
     for action, shown in (("add", True), ("later", False), ("add", False)):
         cli.main(["ask", action, "Which GPA?"])
         assert ("Which GPA?" in json.loads(capsys.readouterr().out)) is shown and ("Which GPA?" in page.render(conn)) is shown
-
-
-def test_password_goes_only_into_successfactors(conn, ctx, monkeypatch):
-    asked = []
-    monkeypatch.setattr(keys, "password", lambda site: asked.append(site) or ("pw", True))
-    ctx.route("**/*", lambda r: r.fulfill(body="<input type=password id=a><input type=password id=b>", content_type="text/html"))
-    for id, url in (("ok", "https://career4.successfactors.com/career?company=Acme"), ("bad", "https://successfactors.com.evil.test/?company=Acme")):
-        p = ctx.new_page()
-        p.goto(url)
-        job(conn, id, tab=window.tab_id(p))
-    assert apply.password(conn, ctx, "ok") == {"id": "ok", "password": "made and saved"}
-    assert ctx.pages[0].evaluate("a.value + b.value") == "pwpw"
-    with pytest.raises(ValueError, match="not a SuccessFactors page"):
-        apply.password(conn, ctx, "bad")
-    assert asked == ["SuccessFactors - Acme"]
 
 
 def test_an_answer_counts_only_for_a_sent_application(conn):

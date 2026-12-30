@@ -37,7 +37,7 @@ def server(tmp_path, monkeypatch):
     call.out, call.thread, call.key, call.url = out, t, key, f"http://127.0.0.1:{port}/?k={key}"
     yield call
     if t.is_alive():
-        call("POST", "/finish", {"answers": NEEDED, "settings": {"level": "bachelor"}})
+        call("POST", "/finish", {"answers": NEEDED, "settings": {"level": "bachelor", "accounts": "No"}})
         t.join(10)
 
 
@@ -61,6 +61,8 @@ def test_answers_are_checked_saved_and_finish_waits_for_the_needed_ones(server):
     code, got = server("POST", "/finish", {})
     assert "First name" in [ask for _, ask in got["open"]] and server.thread.is_alive()
     code, got = server("POST", "/finish", {"answers": NEEDED, "settings": {"level": "bachelor"}})
+    assert [id for id, _ in got["open"]] == ["accounts"]  # a No must be given, not assumed
+    code, got = server("POST", "/finish", {"answers": NEEDED, "settings": {"level": "bachelor", "accounts": "No"}})
     assert got == {"wrong": {}, "open": []}
     server.thread.join(10)
     assert server.out["finished"] and server.out["still_open"] == [] and server.out["profile"] is False
@@ -117,3 +119,10 @@ def test_what_a_user_never_answered_is_never_assumed(tmp_path, monkeypatch):
     """No default may speak for the user on a legal question."""
     legal = {"work_now", "sponsor", "sponsor_named", "work_without", "work_any", "us_person", "citizenship", "citizen_of", "sanctioned", "clearance", "adult", "background_check", "drug_test", "noncompete", "relatives"}
     assert legal <= answers.questions().keys() and not any("default" in answers.questions()[i] for i in legal)
+
+
+def test_making_accounts_waits_for_the_users_own_yes_or_no(home):
+    waits = lambda: "accounts" in dict(setup_page.open_questions())
+    assert waits() and "accounts" not in setup_page.state()["settings"] and settings.load()["accounts"] is False
+    settings.save({"accounts": "No"})
+    assert not waits() and setup_page.state()["settings"]["accounts"] == "No"

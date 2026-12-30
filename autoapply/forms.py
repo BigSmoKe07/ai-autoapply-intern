@@ -4,10 +4,10 @@ import os
 import re
 import unicodedata
 from collections import Counter
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from urllib.parse import urlparse
 
-from playwright.sync_api import TimeoutError
+from playwright.sync_api import Error, TimeoutError
 
 from autoapply import filters
 
@@ -15,11 +15,17 @@ ALLOWED = {"next", "continue", "save and continue", "save & continue", "create a
            "add experience", "add education", "add license", "add skill", "add another link", "cancel",  # Oracle: these open, save or drop one entry
            "create an account", "expand all sections", "save", "remove",  # SuccessFactors: Save keeps a draft, Remove drops one entry
            "upload", "attach", "select files", "accept all", "accept cookies", "accept all cookies", "reject all", "decline",
-           "close", "apply manually", "sign in with email"}
-OPENERS = {"apply", "apply now", "apply for this job", "apply for this position", "apply to this job", "apply to position", "i'm interested", "i’m interested"}
+           "close", "apply manually", "sign in with email", "please sign in", "log in", "login"}
+# only on a page that wants_account(), where no application can go out
+ACCOUNT = {"sign up", "sign up now", "register", "register now", "new user", "create one now", "create a new account", "create new account", "create my account", "don't have an account yet"}
+CONFIRM = {"verify", "verify code", "confirm", "confirm code"}  # only on a page with a box for an emailed code
+OPENERS = {"apply", "apply now", "apply online", "apply for this job", "apply for this position", "apply to this job", "apply to position", "apply without an account", "i'm interested", "i’m interested"}
 ATS_HOSTS = ("greenhouse.io", "lever.co", "ashbyhq.com")
+SF_HOSTS = ("successfactors.com", "successfactors.eu", "sapsf.com", "sapsf.eu", "ns2cloud.com")  # the last one is SuccessFactors for the US government's suppliers
 # where Apply opens a form. Anywhere else it may send a stored profile at once, so there the user presses it
-APPLY_OPENS = (*ATS_HOSTS, "smartrecruiters.com", "myworkdayjobs.com", "myworkdaysite.com", "successfactors.com", "successfactors.eu", "sapsf.com", "sapsf.eu", "oraclecloud.com", "avature.net", "icims.com", "workable.com", "jobvite.com", "bamboohr.com", "taleo.net", "rippling.com")
+APPLY_OPENS = (*ATS_HOSTS, *SF_HOSTS, "smartrecruiters.com", "myworkdayjobs.com", "myworkdaysite.com", "oraclecloud.com", "avature.net", "icims.com", "workable.com", "jobvite.com", "bamboohr.com", "taleo.net", "rippling.com",
+               "ultipro.com", "dayforcehcm.com", "brassring.com")
+FILES = "input[type=file], .attachWrapper"  # the second one is SuccessFactors
 PASSES = 3
 # Workday shows picked items as options too; those are not choices
 NOT = ":not(.select2-selection__choice):not(.select2-results__message):not(.loading-results):not(.select2-results__option--load-more):visible"  # "No results found", "Searching…"
@@ -594,6 +600,10 @@ def label_of(locator):
     return " ".join("".join(" " if unicodedata.category(c) == "Co" else c for c in text).split()).strip(" »›→").casefold()  # Co: icon font glyphs
 
 
+def bare(label):
+    return label.replace("’", "'").rstrip(" .?!")
+
+
 def has_form(page):
     return any(q["kind"] in ("text", "textarea", "file") for q in page.evaluate(READ))
 
@@ -605,18 +615,40 @@ SIGN_IN = """e => { const f = e.closest('form, [role=dialog]');
     ['hidden', 'password', 'email'].includes(i.type) || ['email', 'beecatcher'].includes(i.dataset.automationId)); }"""
 
 
-# SuccessFactors: its privacy statement and the Accept or Acknowledge in that box, only where the button makes an account and sends no application
+# SuccessFactors: its privacy statement and the yes in that box, only where the button makes an account and sends no application
 PRIVACY = """e => !!document.querySelector('#fbclc_createAccountButton') && !document.querySelector('#fbqa_apply')
-  && (e.id === 'dataPrivacyId' || /^(accept|acknowledge)$/i.test((e.innerText || '').trim()) && !!e.closest('[role=dialog]'))"""
+  && (e.id === 'dataPrivacyId' || /^(i )?(accept|acknowledge|agree|continue)$/i.test((e.innerText || '').trim()) && !!e.closest('[role=dialog]'))"""
 
 
-# SuccessFactors job page: a plain link that opens the application. The header's search boxes make has_form() say yes there
-JOB_LINK = "e => e.tagName === 'A' && /^\\/talentcommunity\\/apply\\/\\d+\\//.test(e.getAttribute('href') || '')"
+# the same statement, not accepted yet: it is a link, so nothing marks it as required
+UNREAD = "() => { const a = document.querySelector('#dataPrivacyId'), v = document.querySelector('#fbclc_dpcsId'); return !!a && !!v && a.getClientRects().length > 0 && !v.value; }"
+
+
+# SuccessFactors job page: the link that opens the application, or the button and its menu entry. Its search boxes make has_form() say yes there
+JOB_LINK = r"""e => { const apply = '[href^="/talentcommunity/apply/"]';
+  return e.matches('a' + apply + ', button' + apply) || e.matches('a.applyOption') && !!document.querySelector('button' + apply); }"""
 
 
 def _at(page, hosts):
     host = urlparse(page.url).hostname or ""
     return any(host == h or host.endswith(f".{h}") for h in hosts)
+
+
+def wants_account(page):
+    """A sign-in or sign-up page: it asks for a password. One that takes a file too is the application itself."""
+    return page.locator("input[type=password]:visible").count() > 0 and not page.locator(FILES).count()
+
+
+# Tags the box, or the row of one-letter boxes, for a code the site has mailed. Returns how many there are
+CODE = r"""() => {
+  document.querySelectorAll('[data-aa-code]').forEach(e => e.removeAttribute('data-aa-code'));
+  const seen = [...document.querySelectorAll('input')].filter(e => ['text', 'tel', 'number', 'password'].includes(e.type) && e.getClientRects().length && !e.disabled && !e.readOnly);
+  const said = e => [e.labels && e.labels[0] && e.labels[0].innerText, e.getAttribute('aria-label'), e.placeholder, e.name, e.id].join(' ');
+  const row = seen.filter(e => e.maxLength === 1), one = seen.filter(e => e.autocomplete === 'one-time-code' || /(verif|secur|confirm|one.?time|access|activat)\w*.{0,8}code|passcode|\botp|enter.{0,12} code/i.test(said(e)) && !/zip|post|country|area|promo|referr|coupon|invit/i.test(said(e)));
+  const hit = row.length > 3 && row.length < 9 ? row : one.length === 1 ? one : [];
+  hit.forEach(e => e.setAttribute('data-aa-code', ''));
+  return hit.length;
+}"""
 
 
 def press(page, locator):
@@ -626,7 +658,8 @@ def press(page, locator):
         with _no_submit(page):
             locator.click()
             page.wait_for_timeout(500)
-    elif label in ALLOWED or label == "submit" and locator.evaluate(SIGN_IN) or locator.evaluate(PRIVACY) or label == "apply now" and locator.evaluate(JOB_LINK):
+    elif (label in ALLOWED or label == "submit" and locator.evaluate(SIGN_IN) or locator.evaluate(PRIVACY) or label == "apply now" and locator.evaluate(JOB_LINK)
+          or bare(label) in ACCOUNT and wants_account(page) or label in CONFIRM and page.evaluate(CODE)):
         try:
             locator.click(timeout=8000)
         except TimeoutError as e:  # some sites' styling covers their own button, so nothing was clicked: use the keyboard
@@ -695,7 +728,7 @@ def _apply_url(url):
 def open_form(page, url):
     """Go to the application form behind a posting URL. Returns True when a form is showing."""
     page.goto(_apply_url(url), wait_until="domcontentloaded")
-    page.wait_for_timeout(4000)
+    _settle(page, [])
     for name in ("Accept all", "Accept All Cookies", "Accept cookies", "Reject all"):
         b = page.get_by_role("button", name=name, exact=True)
         if b.count() and b.first.is_visible():
@@ -707,17 +740,42 @@ def open_form(page, url):
         if frame:  # the form is embedded: open it on its own, so it can be read
             page.goto(frame, wait_until="domcontentloaded")
             page.wait_for_timeout(3000)
-    if not has_form(page):
-        for role in ("button", "link"):
-            for b in page.get_by_role(role, name=re.compile(r"^\s*(apply\b|i['’]m interested)", re.I)).all():
-                if b.is_visible() and label_of(b) in OPENERS:
-                    href = b.evaluate("e => e.href || ''")
-                    if href.startswith("https://"):
-                        page.goto(href, wait_until="domcontentloaded")  # a click could open another tab
-                    elif _at(page, APPLY_OPENS):
-                        press(page, b)
-                    else:
-                        return False
-                    page.wait_for_timeout(4000)
-                    return has_form(page)
+    pressed = []
+    for _ in range(2):  # Dayforce asks "with or without an account" after Apply
+        b = _opener(page, pressed)
+        if b is None:
+            break
+        pressed.append(_role(b))
+        href = b.evaluate("e => /^(#|javascript:|$)/.test(e.getAttribute('href') || '') ? '' : e.href")
+        if b.evaluate(JOB_LINK):  # opened by its address it leads to the front page
+            press(page, b)
+        elif href.startswith("https://"):
+            page.goto(href, wait_until="domcontentloaded")  # a click could open another tab
+        elif _at(page, APPLY_OPENS):
+            press(page, b)
+        else:
+            return False
+        _settle(page, pressed)
     return has_form(page)
+
+
+def _settle(page, pressed):
+    """Give a slow page up to 13 seconds to show a form, a sign-in or a way to apply."""
+    page.wait_for_timeout(4000)
+    for _ in range(3):
+        with suppress(Error):  # the next page is just coming in
+            if has_form(page) or wants_account(page) or _opener(page, pressed):
+                return
+        page.wait_for_timeout(3000)
+
+
+def _role(b):
+    return b.evaluate("e => e.getAttribute('role') || e.tagName"), label_of(b)
+
+
+def _opener(page, pressed):
+    """The button or link that opens the application, when the page shows no form yet."""
+    found = [b for role in ("menuitem", "button", "link") for b in page.get_by_role(role, name=re.compile(r"^\s*(apply\b|i['’]m interested)", re.I)).all()
+             if b.is_visible() and label_of(b) in OPENERS and _role(b) not in pressed]
+    sure = [b for b in found if b.evaluate(JOB_LINK)] or ([] if has_form(page) or wants_account(page) else found)
+    return sure[0] if sure else None

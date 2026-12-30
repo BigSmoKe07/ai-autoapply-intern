@@ -33,7 +33,7 @@ from autoapply import (
 
 MARKS = ("tailored", "needs_you", "check_first", "applied", "closed", "dropped", "expired", *page.OUTCOMES)
 NEEDS_USER = ("setup", "add", "approve", "message", "linkedin", "key", "schedule", "daily", "export")  # never in the unattended run
-BY_HAND = {"submit", "linkedin_send", "terms_boxes", "signature"}  # what the tool may do in the user's name: changed only on the setup page
+BY_HAND = {"submit", "linkedin_send", "terms_boxes", "signature", "accounts"}  # what the tool may do in the user's name: changed only on the setup page
 GENERAL = "general"  # in place of a job's id: the resume for no job in particular
 MAX_TEXT = 5000
 
@@ -167,10 +167,10 @@ def _form(a):
     conn = db.connect()
     with window.attached() as ctx:
         if a.action == "verify":
-            return apply.verify(conn, ctx, a.id, a.url or "")
+            return apply.verify(conn, ctx, a.id, a.url or "", a.code or "")
         if a.action == "fill":
             return apply.fill(conn, ctx, a.id, _json(a.file, dict) if a.file else {})
-        return {"open": apply.open_, "password": apply.password, "fields": apply.fields, "next": apply.next_, "done": apply.done}[a.action](conn, ctx, a.id)
+        return {"open": apply.open_, "fields": apply.fields, "next": apply.next_, "done": apply.done}[a.action](conn, ctx, a.id)
 
 
 def _review(a):
@@ -371,7 +371,7 @@ def parser():
     cmd("show", _show, "everything known about a job", id_)
     cmd("resume", _resume, "build the resume for a job, or with the id \"general\" one for no job in particular", id_, file)
     cmd("cover", _cover, "build the cover letter for a job", id_, file)
-    cmd("form", _form, "work on a job's form in the browser window", arg("action", choices=("open", "fields", "fill", "next", "done", "password", "verify")), id_, file, arg("--url", help="for verify: the link from the email"))
+    cmd("form", _form, "work on a job's form in the browser window", arg("action", choices=("open", "fields", "fill", "next", "done", "verify")), id_, file, arg("--url", help="for verify: the link from the email"), arg("--code", help="for verify: the code from the email"))
     cmd("review", _review, "show what a filled form would send", id_)
     cmd("approve", _approve, "say yes to exactly the answers that review showed", id_, arg("code"))
     cmd("submit", _submit, "send an application, when the settings allow it", id_)

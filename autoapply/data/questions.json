@@ -114,6 +114,7 @@
  ]},
  {"title": "How far it may go", "sheet": "pink", "note": "You can change these any time.", "questions": [
   {"id": "submit", "to": "settings", "ask": "Who presses Submit?", "type": "choice", "default": "me", "need": true, "options": [["me", "I do. Forms are filled and wait in their tabs"],["ask", "It does, after I approve each application"],["auto", "It does, without asking me"]], "help": "\"Without asking\" sends answers you have not read, in your name. Start with one of the first two."},
-  {"id": "submit_per_day", "to": "settings", "ask": "Most applications it may submit a day", "type": "number", "default": 20}
+  {"id": "submit_per_day", "to": "settings", "ask": "Most applications it may submit a day", "type": "number", "default": 20},
+  {"id": "accounts", "to": "settings", "ask": "May it make accounts on job sites that ask for one?", "type": "yesno", "need": true, "help": "With your email and a new password for each site, kept in this computer's password store or in your 1Password. It accepts the site's terms for the account. With No, you sign up yourself."}
  ]}
 ]

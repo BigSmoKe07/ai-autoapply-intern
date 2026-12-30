@@ -33,7 +33,7 @@ def defaults():
     return {
         "terms": [next_summer()], "roles": ["software"], "where": "United States", "places": [], "status": "", "level": "",
         "dream": [], "skip": [], "schools": [], "per_day": 10, "max_age_hours": 72,
-        "submit": "me", "submit_per_day": 20, "terms_boxes": False, "signature": False,
+        "submit": "me", "submit_per_day": 20, "terms_boxes": False, "signature": False, "accounts": False,
         "emails": True, "who": ["alumni", "engineers", "recruiters"], "tone": "direct", "email_words": 80, "sample": "",
         "followups": 1, "followup_days": 7, "emails_per_day": 10, "linkedin_send": False, "linkedin_chars": 300, "linkedin_per_day": 10,
     }

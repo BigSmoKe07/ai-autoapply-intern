@@ -39,6 +39,8 @@ def _first():
 
 def state():
     show = {k: ("Yes" if v else "No") if isinstance(v, bool) else v for k, v in settings.load().items()}
+    if "accounts" not in _saved():  # the one Yes or No that shows no answer until the user gives one
+        del show["accounts"]
     return {"groups": bank(), "answers": {**_first(), **answers.load()}, "settings": show, "resume": paths.load_json(paths.home() / "tmp" / "resume.json")}
 
 
@@ -66,12 +68,16 @@ def save(new):
     return wrong
 
 
+def _saved():
+    return paths.load_json(paths.home() / "settings.json") or {}
+
+
 def open_questions():
     """Questions setup cannot do without that have no answer yet, as [(id, question)]."""
-    a, st = answers.load(), {**{k: "" for k in settings.defaults()}, **(paths.load_json(paths.home() / "settings.json") or {})}
+    a, st = answers.load(), _saved()
     fixed = {"submit", "roles", "terms"}  # these start with a sensible value
     return [(id, q["ask"]) for id, q in answers.questions().items() if q.get("need") and id not in fixed
-            and not (st.get(id) if q.get("to") == "settings" else a.get(id) or q.get("default"))]
+            and not (st.get(id) or st.get(id) is False if q.get("to") == "settings" else a.get(id) or q.get("default"))]
 
 
 def prefill(text):

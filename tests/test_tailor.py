@@ -63,6 +63,9 @@ def test_a_cover_letter_keeps_to_the_facts_and_the_limit(home):
     assert out["problems"] == [] and Path(out["pdf"]).name == "Jordan_Rivera_Cover_Letter.pdf"
     for text, why in (("word " * 151, "limit is 150"), (good + " I know Kubernetes.", "Kubernetes"), (good + " I led 47 people.", "47"), (good.replace("Acme", "[company]"), "placeholder")):
         assert why in " ".join(tailor.cover("g:1", text)["problems"])
+    dated = good.replace("software intern", "Software Intern, Summer 2027").replace("in June", "on June 1, 2027")  # the job's own name and the saved start date
+    assert tailor.cover("g:1", dated, "Acme Software Intern, Summer 2027")["problems"] == []
+    assert "2031" in " ".join(tailor.cover("g:1", dated.replace("1, 2027", "1, 2031"), "Acme")["problems"])
 
 
 def test_file_names():

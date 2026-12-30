@@ -142,8 +142,8 @@ def _resume(a):
 
 
 def _cover(a):
-    db.row(db.connect(), a.id)
-    return tailor.cover(a.id, _json(a.file, dict)["text"])
+    r = db.row(db.connect(), a.id)
+    return tailor.cover(a.id, _json(a.file, dict)["text"], f"{r['company']} {r['title']}")
 
 
 def _form(a):

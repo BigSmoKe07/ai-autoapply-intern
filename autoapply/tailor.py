@@ -5,7 +5,7 @@ import json
 import re
 import unicodedata
 
-from autoapply import paths, profile, resume, score, skills
+from autoapply import answers, paths, profile, resume, score, skills
 
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?(?:%|[KMBkmbx](?!\w))?")
 DIGITS = {w: str(i) for i, w in enumerate("one two three four five six seven eight nine ten eleven twelve".split(), 1)}
@@ -108,12 +108,13 @@ def build(id, choice, role="software", posting=""):
             "missing_keywords": r["keywords"]["missing"][:12]}
 
 
-def cover(id, text):
-    """Write the cover letter as PDF and text, within the word limit and with no number or tool the profile lacks."""
+def cover(id, text, job=""):
+    """Write the cover letter as PDF and text, within the word limit and with no number or tool the profile lacks. job: its company and title."""
     facts, text = profile.text(), text.strip()
     p, words = profile.parse(facts), len(text.split())
     bad = [f"{words} words; the limit is {COVER_WORDS}"] if words > COVER_WORDS else []
-    extra = sorted(_numbers(text) - _numbers(facts)) + skills.unknown(text, facts)
+    dates = " ".join(str(int(n)) for k, v in answers.load().items() if k in ("start", "end", "grad") for n in re.findall(r"\d+", v))
+    extra = sorted(_numbers(text) - _numbers(f"{facts} {job} {dates}")) + skills.unknown(text, facts)
     if extra:
         bad.append(f"not in the profile: {', '.join(extra)}")
     if re.search(r"\[[^\]]+\]|\{[^}]+\}|<[^>]+>", text):

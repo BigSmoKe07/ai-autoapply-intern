@@ -6,6 +6,7 @@ Always make a cover letter when the form has a place for one, even an optional o
 
 - At most 150 words, three short paragraphs. The code refuses more.
 - First: the role, and one thing about this team that is true and specific. Second: two facts from the profile that prove the fit, with their numbers. Third: one line on when the user can start.
+- The code refuses a number or a tool that the profile does not hold, so leave out the employer's own tools and figures. The start date and the numbers in the job title are fine.
 - No address block, no "To whom it may concern". "Hello <team> team," is fine.
 - Save it as `private/tmp/cover.json`: `{"text": "..."}`.
 

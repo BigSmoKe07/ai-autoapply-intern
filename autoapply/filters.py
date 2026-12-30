@@ -33,12 +33,13 @@ _US_DOTS = re.compile(r"\bu\.s\.(?:a\.)?|\bu\.s\b", re.I)
 # OPT upper-case only ("opt out" is a verb); F-1 with hyphen only ("F1 score")
 _CPT_WORD = re.compile(r"\bOPT\b|\b[Ff]-1\b")
 _SENTENCE = re.compile(r"[.;!?\n]")
-_CLAUSE = re.compile(r"\b(?:but|however|although|though|whereas)\b", re.I)  # "no H-1B, but CPT is welcome"
+# "no H-1B, but CPT is welcome", and the same without the "but"
+_CLAUSE = re.compile(r"\b(?:but|however|although|though|whereas)\b|,(?=\s*no\b|\s*we\b[^,]*\bcpt\b|\s*cpt(?: \w+){0,3} (?:is|are|may|can|will|welcome)\b)", re.I)
 _CPT = re.compile(r"\bcpt\b", re.I)
 _NEG = re.compile(r"\b(?:no|not|never|nor|cannot|unable|no longer|ineligible|not eligible)\b|n't\b", re.I)
 _NOT_NEEDED = re.compile(r"\bno (?:visa )?sponsorship (?:is )?(?:needed|required)\b"
                          r"|\b(?:not|n't) (?:need|require) (?:visa )?sponsorship\b", re.I)
-_POS = re.compile(r"\b(?:welcome[ds]?|eligible|accept(?:ed|s|ing)?|encourag(?:ed|es?)|may apply"
+_POS = re.compile(r"\b(?:welcome[ds]?|eligible|accept(?:ed|s|ing)?|encourag(?:ed|es?)|may (?:apply|use)|invited|allowed|considered"
                   r"|support(?:ed|s|ing)?|sponsor(?:ed|s|ing)?|open to)\b", re.I)
 # bare "citizens" counts only next to a country ("tools for citizens" is not a requirement)
 _COUNTRY = r"(?:(?-i:US)|united states|american)"

@@ -19,7 +19,7 @@ def ask(label, options=(), kind=None, st=None, job=JOB, required=True, **changed
 @pytest.mark.parametrize("label, options, want", [
     ("First Name", (), "Jordan"), ("Legal Last Name", (), "Rivera"), ("Full name", (), "Jordan Rivera"), ("Preferred First Name", (), "Jordan"),
     ("Confirm your email", (), "jordan.rivera@example.edu"), ("Mobile phone number", (), "(555) 010-0142"), ("Phone Device Type", ("Landline", "Mobile"), "Mobile"),
-    ("Address Line 1", (), "12 Lake Road"), ("Address Line 2", (), None), ("State", ("Ohio", "Oregon"), "Ohio"), ("Location (City)", (), "Lakeside, Ohio"),
+    ("Address Line 1", (), "12 Lake Road"), ("Address Line 2", (), None), ("State", ("Ohio", "Oregon"), "Ohio"), ("What is your State or Province?", ("NY", "OH", "OR"), "OH"), ("Location (City)", (), "Lakeside, Ohio"),
     ("Country", ("United States of America", "Uganda"), "United States of America"), ("LinkedIn Profile", (), ANSWERS["linkedin"]),
     ("How did you hear about us? (LinkedIn, friend, ...)", (), "GitHub"), ("Current company", (), "Lakeside University IT"),
     ("What is your expected graduation date?", (), "May 2029"), ("End date year", (), "2029"), ("End date month", ("April", "May"), "May"),
@@ -152,6 +152,7 @@ def test_dates_addresses_and_sources_as_the_form_wants_them():
     assert ask("What dates are you available to start and finish your internship?") == "June 1, 2027 to August 27, 2027"
     assert ask("Preferred start date", ["May 10, 2027 - July 30, 2027", "June 14, 2027 - September 3, 2027"]) is None and ask("Preferred start date", ["May 17, 2027", "June 14, 2027"]) == "June 14, 2027"
     assert ask("What is your full address (including city and zip code)?") == "12 Lake Road, Lakeside, Ohio 43440" and ask("What is your full address?", zip="") is None
+    assert ask("State", ("Ohio", "Oregon"), state="OH") == "Ohio" and ask("State", state="OH") == "OH"
     assert ask("City", kind="combobox") == "Lakeside, OH" and ask("City", kind="combobox", state="Ontario") == "Lakeside, Ontario" and ask("City") == "Lakeside"
     assert ask("How did you hear about us?", ["University Job Board (e.g. Handshake)", "Employee", "Other"]) == "Other"
     assert ask("What degree and field of study are you pursuing?") == "Bachelor of Science in Computer Science"

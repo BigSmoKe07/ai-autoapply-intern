@@ -105,7 +105,7 @@ RULES = [(i, re.compile(a), re.compile(b) if b else None) for i, a, b in (
     ("current_company", r"^(your )?current (company|employer|organi[sz]ation)( name)?$", None),
     ("current_title", r"^(your )?current (job )?(title|position|role)$", None),
     ("city", r"^(current |your |home )*(city|town)\b|city (of residence|where you)", r"birth"),
-    ("state", r"^(current |your |home )*(state|province|region)\b|state (of residence|where you)|(what|which) (will be your )?state\b", r"statement|birth|issu"),
+    ("state", r"^(current |your |home )*(state|province|region)\b|state (of residence|where you)|(what|which) ((is|will be) your )?(state|province)\b", r"statement|birth|issu"),
     ("country", r"^(current |your |home )*country( of residence)?( ?/ ?region)?\b|country where you", r"authori|work|birth|origin|issu"),
 )]
 
@@ -244,6 +244,9 @@ def _answer(i, field, a, st, profile, job):
         return (city, get("city")) if city and options else city or None
     if i == "city" and field["kind"] == "combobox" and get("city") and get("state"):  # it suggests cities, and many share a name
         return f"{a['city']}, {filters.STATE.get(a['state'].casefold(), a['state'])}"
+    if i == "state" and get("state"):  # a list has "Ohio" or "OH"
+        low = a["state"].casefold()
+        return a["state"], filters.STATE.get(low) or next((name for name, code in filters.STATE.items() if code.casefold() == low), None)
     if i == "country" and get("country") == "United States":
         return ("United States", "United States of America", "USA", "US")
     if i in ("level", "completed_level"):

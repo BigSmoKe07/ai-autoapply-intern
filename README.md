@@ -25,7 +25,7 @@ Now you are in Claude Code. Say yes when it asks whether you trust this folder, 
 | `/apply <links>` | get a resume, a cover letter and a filled form for each job you name |
 | `/daily` | find new jobs, pick the ones that fit you best and prepare those |
 | `/send` | record what you submitted and send the messages you approve |
-| `/prep <company>` | get ready for an interview from the exact resume, letter and answers you sent |
+| `/prep <company>` | get ready for an interview from the resume, letter and answers you sent |
 
 Commands that start with `uv run` go in a terminal, in this folder. Two of them repeat by themselves while the computer is awake:
 

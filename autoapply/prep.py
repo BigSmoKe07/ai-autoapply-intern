@@ -1,4 +1,4 @@
-"""What an interviewer has in front of them: the exact resume, letter and answers that went out for a job, next to the posting."""
+"""What an interviewer has in front of them: the resume, letter and answers that went out for a job, next to the posting."""
 from datetime import datetime
 
 from autoapply import db, deadlines, paths, skills, tailor

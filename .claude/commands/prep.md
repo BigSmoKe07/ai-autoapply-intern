@@ -1,5 +1,5 @@
 ---
-description: Get ready for an interview - from the exact resume, letter and answers you sent
+description: Get ready for an interview - from the resume, letter and answers you sent
 argument-hint: <company or job>
 ---
 

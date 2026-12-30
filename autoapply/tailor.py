@@ -116,10 +116,11 @@ def build(id, choice, role="software", posting=""):
         return {"pdf": None, "problems": bad}
     data, d = merge(choice, p), out_dir(id)
     pdf = d / file_name(p["name"])
-    n, full = resume.save(data, pdf)
+    n, full = resume.save(data, d / "draft.pdf")
     if n != 1:
-        pdf.unlink()
+        (d / "draft.pdf").unlink()  # the last good one stays
         return {"pdf": None, "problems": [f"{n} pages; cut the least relevant bullets"]}
+    (d / "draft.pdf").replace(pdf)
     paths.save_json(d / "resume.json", data)
     paths.save_json(d / "choice.json", choice)
     r = score.score(pdf, role, posting)

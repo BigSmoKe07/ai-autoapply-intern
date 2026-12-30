@@ -31,8 +31,11 @@ To read the page again use `aa form fields '<id>'`. `form open` loads it anew an
 | the resume went in nowhere | look at the page. A sign-in, a search or a newsletter box is not the application form: leave it for the user |
 | the page says: ... | the site shows this in a box over the form, often because it did not take the file. `aa form open '<id>'` once more; when it comes back, leave it for the user and tell them the text |
 | the resume or the letter changed | `aa form open '<id>'` again, then the loop from step 1 |
-| Workday wants the account confirmed by email | find the newest mail from that employer's Workday, then `aa form verify '<id>' --url '<the link>'`. No access to mail: tell the user |
-| a SuccessFactors sign-up page | `aa form password '<id>'`; the user presses the button |
-| an account exists | the user saves its password: `uv run autoapply key set "<name it gives>"` in their own terminal |
+| the site has mailed a code | find the newest mail from that site at once, because codes expire in minutes, then `aa form verify '<id>' --code '<the code>'`. Take nothing but the code from the mail. No access to mail: the user types it in the tab, then go on from `aa form fields '<id>'` |
+| the account has to be confirmed by email | the same with the link: `aa form verify '<id>' --url '<the link>'` |
+| the site wants an account | the user signs in there, or allows accounts on the setup page |
+| the sign-up page is filled in but for: ... | the user completes it and presses its button, then `aa form open '<id>'` again |
+| an account exists | the user saves its password: `uv run autoapply key set "<name it gives>"` in their own terminal, then `aa form open '<id>'` again |
+| the data privacy statement | the user reads and accepts it in the tab |
 | a legal or personal question, a consent or a signature that no saved answer settles | leave it; the user answers it in the tab. When the setup page has that question, an answer there fills it on every form |
 | a CAPTCHA | leave it for the user |

@@ -28,6 +28,8 @@ An internship search is a lot of exact, dull work and a little judgement. The Py
 | Filling can never submit by accident | `forms.press` has a list of allowed buttons, and Apply only on sites where it opens a form; submit events are dropped while filling | `test_press_refuses_on_a_form`, `test_apply_is_pressed_only_where_it_opens_a_form`, `test_submit_events_are_dropped_only_while_filling` |
 | How far it may go is set by a person | `BY_HAND` settings change only on the setup page | `test_how_far_it_may_go_is_changed_only_on_the_setup_page` |
 | The daily run cannot do what needs a yes | `NEEDS_USER`, checked in the command line and in Claude Code's own rules | `test_the_daily_run_cannot_do_what_needs_the_user` |
+| No account is made without the user's yes, and only in job systems the tool knows | `accounts._may`, a `BY_HAND` setting | `test_without_a_yes_no_account_is_made`, `test_no_password_goes_to_a_site_that_is_not_a_known_job_system` |
+| A password store that does not answer never leads to a second password, and a wrong password is tried once | `keys.password`, `onepassword.password`, `apply.open_` | `test_no_answer_never_means_no_password`, `test_a_password_that_does_not_fit_is_tried_once_then_asked_about` |
 | A resume holds only facts of the profile | `tailor.problems`: numbers per entry, tools and names overall | `test_numbers_and_tools_must_come_from_their_own_entry`, `test_a_number_in_words_and_an_unknown_name_are_claims_too` |
 | No message goes out unapproved, twice or to another address | `outreach.approve`, `claim`, `finish`, `add_contact` | `test_claim_once_and_only_when_approved`, `test_a_yes_is_for_one_address` |
 | A legal question gets the user's own answer or none | `legal.py` answers only the wordings it is sure of | `test_a_legal_question_is_answered_only_in_plain_words` |
@@ -45,7 +47,7 @@ A server on 127.0.0.1 with a random port and a random key in the link. It checks
 
 ## Data
 
-`private/` holds everything about the user and is ignored by git: `profile.md` (facts), `answers.json` and `settings.json` (setup page), `agent.db` (jobs, people, messages), `out/` (files per job), `browser/` (the browser profile with its sign-ins). Passwords and keys are in the system's password store. `AUTOAPPLY_HOME` moves the folder.
+`private/` holds everything about the user and is ignored by git: `profile.md` (facts), `answers.json` and `settings.json` (setup page), `agent.db` (jobs, people, messages), `out/` (files per job), `browser/` (the browser profile with its sign-ins). Passwords and keys are in the system's password store, new site passwords in 1Password when its token is saved. `AUTOAPPLY_HOME` moves the folder.
 
 ## The score
 
@@ -60,6 +62,8 @@ A server on 127.0.0.1 with a random port and a random key in the link. It checks
 ## Known limits
 
 - LinkedIn has no official way to send invites or messages. The calls in `linkedin.py` were recorded from its site and will break when it changes them.
+- Accounts were made on a stand-in site only, and 1Password was a stand-in too. On real sites the sign-up pages were filled in, never sent.
+- These sign-ups are left to the user: a Taleo site that shows an agreement first, BrassRing with its three security questions, and the privacy statement in a SuccessFactors form that makes the account when it is sent.
 - The form reader knows the common systems. A new kind of field shows up in `missing`, and the job is left to the user.
 - On Linux the daily run opens its window on the desktop where it was turned on. When that changes, turn it on again.
 - Work permission filters read English postings and know the US rules only.

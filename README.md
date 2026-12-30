@@ -66,9 +66,24 @@ The forms wait in a browser window of the tool's own, so sign in to job sites th
 
 A legal question that no saved answer settles stays open for you, and so does a CAPTCHA. The tool presses Submit at most once per job.
 
+## Accounts on job sites
+
+Many employers want an account before they show the form. The setup page asks whether the tool may make them.
+
+- **Yes**: it signs up with your email and a new password for each site, accepts the site's terms for the account, and signs in from then on. This works on Workday, SuccessFactors, UltiPro and some Taleo sites.
+- **No**: you sign up. It signs in when you save the password: `uv run autoapply key set "<the name it gives>"`.
+
+When a site mails a code or a link, Claude takes it from your mail if you connected that, else you do. A CAPTCHA stays yours, and so does a question your answers do not settle.
+
+Passwords go into your system's password store. To have them in 1Password instead:
+
+1. Install its [command line tool](https://www.1password.dev/cli/get-started).
+2. Make a vault named exactly `AI AutoApply Intern` and a [service account](https://www.1password.dev/service-accounts/get-started) that may read and write only that vault.
+3. Run `uv run autoapply key set 1password` and paste the account's token.
+
 ## What it asks once
 
-Applications ask the same things again and again, so the setup page asks 95 questions in 11 groups: contact, education, work permission, availability, background checks, voluntary questions, pay and consent boxes, your stories, what to look for, messages, and how far the tool may go. 15 are needed. What you skip is left for you on the form.
+Applications ask the same things again and again, so the setup page asks 96 questions in 11 groups: contact, education, work permission, availability, background checks, voluntary questions, pay and consent boxes, your stories, what to look for, messages, and how far the tool may go. 16 are needed. What you skip is left for you on the form.
 
 ## Messages to people
 
@@ -95,17 +110,18 @@ Your data is in `private/`, which git ignores. Passwords and keys are in your sy
 
 - to Claude: your resume, your profile, your answers, the postings, the forms, and mail about your applications if you connect a mail account. Voluntary answers such as disability are among them if you give them.
 - to employers: what is in their form. Some sites, Workday among them, save each page before you submit.
+- to 1Password, if you use it: each site's name and address, and your email.
 - to web search: role, season, place, company, and your school when it looks for alumni.
 - to your mail service and LinkedIn: the messages you approve.
 
 ## What it does not do
 
 - LinkedIn Easy Apply, Handshake and Indeed.
-- Sign in for you, or press Apply on a site it does not know. On Workday it makes the account itself; elsewhere you do this and it fills the rest.
+- Make an account or press Apply on a site it does not know. You do this and it fills the rest.
 - Check work permission outside the US.
 - Get everything right. Read what goes out in your name.
 
-It was tried by hand on macOS only. The tests also run on Linux and Windows.
+It was tried by hand on macOS only. The tests also run on Linux and Windows. Making accounts and 1Password were tried on stand-ins, not yet with a real employer or vault.
 
 ## Change it
 

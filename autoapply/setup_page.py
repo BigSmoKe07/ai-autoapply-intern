@@ -153,9 +153,9 @@ def run(open_browser=True, idle=IDLE):
 
         def do_POST(self):
             size = int(self.headers.get("Content-Length") or 0)
+            body, path = self.rfile.read(min(size, MAX_BODY)), urlparse(self.path).path  # also when refused: with data left unread the browser may lose the answer
             if not self._allowed() or size > MAX_BODY:
                 return self._send(403, {"error": "refused"})
-            body, path = self.rfile.read(size), urlparse(self.path).path
             _ONE.acquire()  # two tabs may save at once, and both read the file before they write it
             try:
                 if path == "/resume":

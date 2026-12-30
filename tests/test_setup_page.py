@@ -47,7 +47,7 @@ NEEDED = {"first_name": "Jordan", "last_name": "Rivera", "email": "jordan.rivera
 
 def test_only_the_page_with_the_key_on_this_computer_gets_in(server):
     assert server("GET", "/state", key="")[0] == 403 and server("GET", "/state", key="wrong")[0] == 403
-    assert server("POST", "/save", {"answers": {"city": "X"}}, key="wrong")[0] == 403
+    assert server("POST", "/save", {"answers": {"city": "X"}}, key="wrong")[0] == 403 and server("POST", "/resume", b"x" * 5_000_000, key="wrong")[0] == 403
     assert server("GET", "/state", host="evil.test")[0] == 403  # a name that an attacker points at 127.0.0.1
     code, page = server("GET", "/?k=" + server.key, key="")
     assert code == 200 and "Fill this in once" in page and server("GET", "/nope")[0] == 404

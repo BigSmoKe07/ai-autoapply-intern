@@ -110,7 +110,7 @@ RULES = [(i, re.compile(a), re.compile(b) if b else None) for i, a, b in (
 )]
 
 
-_STUDIES = [re.compile(p) for p in (r"\bgpa\b|grade point", r"\bmajor\b|(?:field|area|course) of study", r"graduat", r"year (?:in|of) (?:school|college|university|study)|class standing")]
+_STUDIES = [re.compile(p) for p in (r"\bgpa\b|grade point", r"\bmajor\b|(?:field|area|course) of study", r"\bgraduati(?:on|ng)", r"year (?:in|of) (?:school|college|university|study)|class standing")]
 
 
 def rule(label):

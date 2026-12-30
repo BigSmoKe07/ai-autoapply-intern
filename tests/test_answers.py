@@ -164,6 +164,7 @@ def test_a_yes_counts_only_inside_the_saved_dates(dates, fits):  # June 1 to Aug
 def test_a_question_that_asks_for_several_things_is_not_half_answered():
     assert ask("What is your current year in school, area of study, and expected graduation month and year?") is None and ask("Major and GPA") is None
     assert ask("What is your expected month and year of graduation?") == "May 2029"
+    assert ask("Undergraduate GPA") == ask("GPA") and ask("What is your undergraduate major?") == ask("Major")
 
 
 def test_dates_addresses_and_sources_as_the_form_wants_them():

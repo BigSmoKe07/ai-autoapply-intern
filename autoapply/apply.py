@@ -1,4 +1,5 @@
 """One application at a time: open its tab, fill it, move on, and send it only when the user's setting allows that."""
+import contextlib
 import hashlib
 import json
 import re
@@ -217,13 +218,20 @@ def _open_ends(page, id):
     return out
 
 
+def _picture(page, id, name):
+    """For the user's records. The browser refuses one of a very long page, and that must stop nothing."""
+    for whole in (True, False):
+        with contextlib.suppress(Exception):
+            return page.screenshot(path=str(tailor.out_dir(id) / name), full_page=whole)
+
+
 def done(conn, ctx, id):
     """Mark the job filled, or needs_you when something required is open. Keeps a picture and the answers next to the resume."""
     page = _tab(conn, ctx, id)
     missing = _open_ends(page, id)
     _note_answers(page, id)
     guest = "submit this one first: you are not signed in there, so Workday drops the form after some idle time" if workday.step(page) and workday.is_guest(page) else None
-    page.screenshot(path=str(tailor.out_dir(id) / "form.png"), full_page=True)
+    _picture(page, id, "form.png")
     return mark(conn, id, "needs_you" if missing else "filled", "; ".join(missing + [guest] * bool(guest)) or None)
 
 
@@ -273,7 +281,7 @@ def submit(conn, ctx, id, wait=25):
     if button is None:
         return mark(conn, id, "needs_you", "it is not clear which button sends this form; press it yourself")
     _note_answers(page, id)
-    page.screenshot(path=str(tailor.out_dir(id) / "form.png"), full_page=True)
+    _picture(page, id, "form.png")
     # written before the click: if anything stops after it, this job is never pressed again
     if not conn.execute("UPDATE postings SET status='submitting', submitted_at=? WHERE id=? AND status='filled'", (db.now(), id)).rowcount:
         raise ValueError(f"{id} is being submitted already")
@@ -283,7 +291,7 @@ def submit(conn, ctx, id, wait=25):
         for _ in range(wait):
             page.wait_for_timeout(1000)
             if _confirmed(page):
-                page.screenshot(path=str(tailor.out_dir(id) / "confirmation.png"), full_page=True)
+                _picture(page, id, "confirmation.png")
                 return mark(conn, id, "applied")
             if page.evaluate(forms.CAPTCHA):
                 return mark(conn, id, "check_first", "a CAPTCHA came up after Submit; solve it in the tab")

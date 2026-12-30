@@ -15,4 +15,4 @@
 <label for=trap>Enter website. This input is for robots only, do not enter if you're human.</label><input id=trap>
 <button type=button id=add>Add another</button><button id=sub>Submit application</button><button type=button id=blank></button><button type=button id=ap>Apply</button>
 </form>
-<script>function show(){const v=combo.value.toLowerCase();lb.innerHTML='';for(const s of ['Univ of A','State University of Lakeside - North'])if(!v||s.toLowerCase().includes(v)){const d=document.createElement('div');d.setAttribute('role','option');d.textContent=s;d.onclick=()=>{sv.textContent=s;combo.value='';lb.innerHTML=''};lb.append(d)}}</script>
+<script>function show(){const v=combo.value.toLowerCase();lb.innerHTML='';for(const s of ['Univ of A','State University of Lakeside - North'])if(!v||s.toLowerCase().includes(v)){const d=document.createElement('div');d.setAttribute('role','option');d.textContent=s;d.onclick=()=>{sv.textContent=s;combo.value='';combo.style.opacity=0;lb.innerHTML=''};lb.append(d)}}</script>

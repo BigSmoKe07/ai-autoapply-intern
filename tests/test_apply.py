@@ -50,7 +50,7 @@ def test_open_fill_done(conn, ctx):
     page.check("#t")
     assert apply.done(conn, ctx, "g:1")["status"] == "filled"
     kept = json.loads((tailor.out_dir("g:1") / "answers.json").read_text())
-    assert ["Why us?", "x"] in next(iter(kept.values())) and (tailor.out_dir("g:1") / "form.png").exists()
+    assert ["Why us?", "x"] in next(iter(kept.values())) and ["School", "State University of Lakeside - North"] in next(iter(kept.values())) and (tailor.out_dir("g:1") / "form.png").exists()
 
 
 def test_the_ai_cannot_answer_a_legal_question_the_user_left_open(conn, ctx, home):

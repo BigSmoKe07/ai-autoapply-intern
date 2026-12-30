@@ -40,6 +40,13 @@ def test_fill_answers_revealed_questions_and_reports_missing(form, tmp_path):
     assert form.evaluate("[nolabel.value, hid.value, off.value, trap.value]") == ["", "", "", ""]
 
 
+def test_a_picked_list_answer_can_be_read_and_changed(form):
+    """React lists make their box see-through once something is picked. Greenhouse asks the legal questions in them."""
+    for name in ("Univ of A", "State University of Lakeside - North"):
+        assert forms.fill(form, {"School": name})["failed"] == {}
+        assert {q["key"]: q["value"] for q in forms.read(form)}["School"] == name
+
+
 def test_wrong_option_is_reported_not_guessed(form):
     got = forms.fill(form, {"Country": "France", "School": "MIT"})
     assert set(got["failed"]) == {"Country", "School"}

@@ -171,8 +171,10 @@ READ = r"""() => {
     let raw = (day || multi) && near(e) || own(e) || near(e) ||  // Gender and Race on SmartRecruiters are named only by their hint
               (e.getAttribute('role') === 'combobox' && !/^(search|select|type|start|choose|pick)/i.test(e.placeholder) ? e.placeholder : '');
     if (tag === 'SELECT' && !own(e) && raw && /^(month|year|day)\b/i.test(T(e.options[0]))) raw = clean(raw) + ' ' + T(e.options[0]).replace(/\W+$/, '') + (star(raw) ? ' *' : '');
-    // Workday's real date inputs are a fraction of a pixel wide, under a drawn copy
-    if (!raw || TRAP.test(raw) || !shown(day ? e.closest('[data-automation-id^=formField]') || e : e)) continue;
+    const combo = e.getAttribute('role') === 'combobox' || e.getAttribute('aria-autocomplete') === 'list';
+    const control = combo && e.closest('[class*=control]'), one = control && control.querySelector('[class*=single-value], [class*=singleValue]');
+    // Workday's real date inputs are a fraction of a pixel wide, under a drawn copy; React lists make theirs see-through once something is picked
+    if (!raw || TRAP.test(raw) || !shown(day ? e.closest('[data-automation-id^=formField]') || e : e) && !shown(one)) continue;
     if (day) {
       let q = groups.get(day[1]);
       if (!q) { q = push(raw, 'date', {}, e.getAttribute('aria-required') === 'true'); groups.set(day[1], q); }
@@ -185,10 +187,9 @@ READ = r"""() => {
       e.dataset.aa = push(raw, 'prompt', {value: picked}, e.getAttribute('aria-required') === 'true').n;
       continue;
     }
-    const combo = e.getAttribute('role') === 'combobox' || e.getAttribute('aria-autocomplete') === 'list';
     const kind = combo ? 'combobox' : tag === 'SELECT' ? 'select' : tag === 'TEXTAREA' ? 'textarea' : 'text';
     let value = e.value;
-    if (combo && !value) { const c = e.closest('[class*=control]'); value = c ? T(c.querySelector('[class*=single-value], [class*=singleValue], [class*=multi-value]')) : ''; }
+    if (control && !value) value = T(one || control.querySelector('[class*=multi-value]'));
     if (kind === 'select') value = e.selectedIndex > 0 ? T(e.options[e.selectedIndex]) : '';
     const picker = kind === 'text' && /pick.*date|date.*pick|input-date|mm.dd.yyyy/i.test(e.placeholder + ' ' + e.className);
     const q = push(raw, kind, {value, options: picker ? ['MM/DD/YYYY'] : kind === 'select' ? [...e.options].map(T).filter(o => o && !/^(select|choose|--)/i.test(o)) : []},

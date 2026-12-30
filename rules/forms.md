@@ -27,7 +27,9 @@ To read the page again use `aa form fields '<id>'`. `form open` loads it anew an
 
 | It says | Do |
 |---|---|
-| no form found, may need a sign-in | leave it; the user signs in and runs /apply again |
+| no form found | leave it; the user signs in or presses Apply in that tab. Then go on from `aa form fields '<id>'`, because `form open` starts over |
+| the resume went in nowhere | look at the page. A sign-in, a search or a newsletter box is not the application form: leave it for the user |
+| the resume or the letter changed | `aa form open '<id>'` again, then the loop from step 1 |
 | Workday wants the account confirmed by email | find the newest mail from that employer's Workday, then `aa form verify '<id>' --url '<the link>'`. No access to mail: tell the user |
 | a SuccessFactors sign-up page | `aa form password '<id>'`; the user presses the button |
 | an account exists | the user saves its password: `uv run autoapply key set "<name it gives>"` in their own terminal |

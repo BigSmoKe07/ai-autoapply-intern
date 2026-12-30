@@ -131,19 +131,33 @@ def _resume(a):
     if a.id == GENERAL:
         return tailor.build(GENERAL, _json(a.file, dict), settings.load()["roles"][0])
     conn = db.connect()
-    r = db.row(conn, a.id)
-    if r["status"] not in ("picked", "tailored", *apply.OPEN):
-        raise ValueError(f"{a.id} is {r['status']}; only a picked job gets a resume")
-    out = tailor.build(a.id, _json(a.file, dict), r["role"] or settings.load()["roles"][0], r["description"] or "")
-    if out["pdf"]:
-        conn.execute("UPDATE postings SET status='tailored' WHERE id=? AND status='picked'", (a.id,))
-        conn.commit()
-    return out
+    r = _picked(conn, a.id)
+    return _new_file(conn, r, tailor.build(a.id, _json(a.file, dict), r["role"] or settings.load()["roles"][0], r["description"] or ""))
 
 
 def _cover(a):
-    r = db.row(db.connect(), a.id)
-    return tailor.cover(a.id, _json(a.file, dict)["text"], f"{r['company']} {r['title']}")
+    conn = db.connect()
+    r = _picked(conn, a.id)
+    return _new_file(conn, r, tailor.cover(a.id, _json(a.file, dict)["text"], f"{r['company']} {r['title']}"))
+
+
+def _picked(conn, id):
+    r = db.row(conn, id)
+    if r["status"] not in ("picked", "tailored", "filled", "needs_you"):
+        raise ValueError(f"{id} is {r['status']}; only a picked job gets a resume or a letter")
+    return r
+
+
+def _new_file(conn, r, out):
+    """A form that is filled holds the old file, so it is opened again and approved again."""
+    if out["pdf"]:
+        old = apply.stale(r["id"])
+        ready = old or r["status"] == "picked" and "Resume" in tailor.files(r["id"])
+        conn.execute("UPDATE postings SET status=?, approved=NULL WHERE id=?", ("tailored" if ready else r["status"], r["id"]))
+        conn.commit()
+        if old:
+            out["note"] = "the form in the tab holds the old file; run form open again"
+    return out
 
 
 def _form(a):

@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 from datetime import datetime, timedelta
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from autoapply import answers, boards, db, forms, keys, paths, profile, settings, tailor, window, workday
@@ -14,8 +15,8 @@ OPEN = ("filled", "needs_you", "check_first")  # these jobs have a tab
 NEXT = ("next", "continue", "save and continue", "save & continue")
 VERIFY = "Workday wants the account confirmed by email"
 WHY = {"verify": VERIFY, "exists": "an account exists and the saved password does not open it", "stuck": "the sign-in page did not look as expected"}
-UNCLEAR = "Submit was pressed but no confirmation showed; look at the tab before you do anything else"
 OWN = "a legal or personal question, a consent or a signature that no saved answer settles; the user answers it, in the tab or on the setup page"
+UNCLEAR = "Submit was pressed but no confirmation showed; look at the tab before you do anything else"
 DONE = re.compile(r"application (?:has been |was )(?:successfully )?(?:submitted|received)|(?:^|\n)\W*application (?:submitted|received)\W*(?:\n|$)|thank(?:s| you) for (?:applying|your application|submitting)"
                   r"|we(?:'ve| have) received your application|successfully (?:submitted|applied)", re.I)
 
@@ -44,7 +45,19 @@ def _tab(conn, ctx, id):
     page = window.find(ctx, db.row(conn, id)["tab"])
     if page is None:
         raise ValueError(f"no open tab for {id}; run form open first")
+    if stale(id):
+        raise ValueError("the resume or the letter changed after this form was opened, so it holds the old one; run form open again")
     return page
+
+
+def _sums(id):
+    return {k: hashlib.sha256(Path(f).read_bytes()).hexdigest()[:16] for k, f in tailor.files(id).items()}
+
+
+def stale(id):
+    """The open form got a resume or a letter that is not the one on disk any more."""
+    now = _sums(id)
+    return any(now.get(k) != v for k, v in paths.load_json(_record(id), {}).get("files", {}).items())
 
 
 def _record(id):
@@ -52,14 +65,23 @@ def _record(id):
 
 
 def _note_answers(page, id):
-    """Keep what each page of the form says now: the user reviews it, and it stays as the record of what was sent."""
-    step = workday.step(page)
+    """Keep what each page of the form says now, and which files it holds: the user reviews it, and it stays as the record of what was sent."""
+    kept, step = paths.load_json(_record(id), {}), workday.step(page)
+    at = step or page.url.split("?")[0]
     if step == "Review":  # read-only: Workday shows everything as text there
         now = [["page", line] for line in page.evaluate("(document.querySelector('[data-automation-id=applyFlowPage]') || document.body).innerText").splitlines() if line.strip()]
     else:
-        now = [[q["key"], q["value"]] for q in forms.read(page) if q["value"]]
-    kept = paths.load_json(_record(id), {})
-    kept[step or page.url.split("?")[0]] = now
+        fields = forms.read(page)
+        now, here = [[q["key"], q["value"]] for q in fields if q["value"]], {q["key"] for q in fields}
+        for k, f in tailor.files(id).items():  # Greenhouse takes the box away once it has the file and shows the name
+            if Path(f).name not in json.dumps(now) and page.get_by_text(Path(f).name).count():
+                now.append([k, Path(f).name])
+                here.add(k)
+        if not step:  # some forms show one page after the other at the same address
+            seen = [k for k in kept if k == at or k.startswith(f"{at} #")]
+            at = next((k for k in seen if 2 * sum(key in here for key, _ in kept[k]) >= len(kept[k])), f"{at} #{len(seen) + 1}" if seen else at)
+    kept[at] = now
+    kept["files"] = {**_sums(id), **kept.get("files", {})}
     paths.save_json(_record(id), kept)
     return kept
 
@@ -213,6 +235,8 @@ def _open_ends(page, id):
         out.append(f"stopped at the page {step!r}")
     if not step and not forms.has_form(page):
         out.append("the form is not on the page")
+    if not step and Path(tailor.files(id)["Resume"]).name not in json.dumps(paths.load_json(_record(id), {})):
+        out.append("the resume went in nowhere; look if this is the application form at all")
     if not step and _next_button(page):
         out.append("another page follows; run form next")
     return out
@@ -228,8 +252,8 @@ def _picture(page, id, name):
 def done(conn, ctx, id):
     """Mark the job filled, or needs_you when something required is open. Keeps a picture and the answers next to the resume."""
     page = _tab(conn, ctx, id)
-    missing = _open_ends(page, id)
     _note_answers(page, id)
+    missing = _open_ends(page, id)
     guest = "submit this one first: you are not signed in there, so Workday drops the form after some idle time" if workday.step(page) and workday.is_guest(page) else None
     _picture(page, id, "form.png")
     return mark(conn, id, "needs_you" if missing else "filled", "; ".join(missing + [guest] * bool(guest)) or None)
@@ -240,12 +264,14 @@ def _digest(answers_, url):
 
 
 def review(conn, ctx, id):
-    """What would be sent, read from the page as it is now, with a code that stands for exactly these answers."""
+    """What would be sent, read from the page as it is now, with a code that stands for exactly these answers and files."""
     r, page = db.row(conn, id), _tab(conn, ctx, id)
     if r["status"] != "filled":
         raise ValueError(f"{id} is {r['status']}; only a filled form is ready to review")
     said = _note_answers(page, id)
-    return {"id": id, "company": r["company"], "title": r["title"], "url": r["url"], "files": tailor.files(id), "answers": said, "code": _digest(said, r["url"])}
+    shown = {k: v for k, v in said.items() if k != "files"}
+    held = {k: f for k, f in tailor.files(id).items() if Path(f).name in json.dumps(shown)}
+    return {"id": id, "company": r["company"], "title": r["title"], "url": r["url"], "files": held, "answers": shown, "code": _digest(said, r["url"])}
 
 
 def approve(conn, ctx, id, code):
@@ -272,6 +298,7 @@ def submit(conn, ctx, id, wait=25):
     sent = conn.execute("SELECT count(*) FROM postings WHERE submitted_at LIKE ?", (db.today() + "%",)).fetchone()[0]
     if sent >= st["submit_per_day"]:
         raise ValueError(f"today's limit of {st['submit_per_day']} applications is reached")
+    _note_answers(page, id)
     missing = _open_ends(page, id)
     if missing:
         return mark(conn, id, "needs_you", "; ".join(missing))
@@ -280,7 +307,6 @@ def submit(conn, ctx, id, wait=25):
     button = forms.submit_button(page)
     if button is None:
         return mark(conn, id, "needs_you", "it is not clear which button sends this form; press it yourself")
-    _note_answers(page, id)
     _picture(page, id, "form.png")
     # written before the click: if anything stops after it, this job is never pressed again
     if not conn.execute("UPDATE postings SET status='submitting', submitted_at=? WHERE id=? AND status='filled'", (db.now(), id)).rowcount:

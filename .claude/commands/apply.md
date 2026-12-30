@@ -13,5 +13,5 @@ Read `private/memory.md`, `private/profile.md`, `private/answers.json`, `aa sett
 4. For each job: steps 4 and 5 of `.claude/commands/daily.md`.
 5. Say for each job what is ready and what waits for the user. Then, by their `submit` setting:
    - `me`: the form is open in its tab. They read it and press Submit, then run /send.
-   - `ask`: `aa review '<id>'`. Show every answer. On a yes to that job: `aa approve '<id>' <code>`, then `aa submit '<id>'`.
+   - `ask`: `aa review '<id>'`. Show every answer and file. On a yes to that job: `aa approve '<id>' <code>`, then `aa submit '<id>'`.
    - `auto`: step 6 of `.claude/commands/daily.md`.

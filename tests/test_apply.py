@@ -11,7 +11,7 @@ PAGES = (Path(__file__).parent / "pages").as_uri()
 NOW = datetime(2026, 12, 24, 9)
 OPEN = lambda url: {"open": True}
 FORM = """<form onsubmit="window.sent=(window.sent||0)+1;event.preventDefault();AFTER"><label for=a>First name *</label><input id=a>
-  <label for=b>Why us? *</label><textarea id=b></textarea>EXTRA<button>Submit application</button></form>"""
+  <label for=b>Why us? *</label><textarea id=b></textarea><label for=r>Resume</label><input id=r type=file>EXTRA<button>Submit application</button></form>"""
 THANKS = "document.body.innerHTML='<h1>Thank you for applying!</h1>'"
 
 
@@ -117,6 +117,56 @@ def test_submit_needs_a_yes_to_exactly_these_answers(conn, ctx):
     apply.approve(conn, ctx, "g:1", apply.review(conn, ctx, "g:1")["code"])
     assert apply.submit(conn, ctx, "g:1")["status"] == "applied" and page.evaluate("window.sent") == 1
     assert (tailor.out_dir("g:1") / "confirmation.png").exists()
+
+
+def test_a_new_resume_takes_the_yes_back(conn, ctx):
+    settings.save({"submit": "ask"})
+    page = filled(conn, ctx, extra="<label for=t>Upload a transcript</label><input id=t type=file>")
+    (tailor.out_dir("g:1") / "Jordan_Rivera_Cover_Letter.pdf").write_text("x")  # the form has no place for it
+    seen = apply.review(conn, ctx, "g:1")
+    assert list(seen["files"]) == ["Resume"] and "files" not in seen["answers"]
+    page.evaluate("r.replaceWith('Jordan_Rivera_Resume.pdf')")  # as Greenhouse does after the upload
+    assert apply.done(conn, ctx, "g:1")["status"] == "filled" and list(apply.review(conn, ctx, "g:1")["files"]) == ["Resume"]
+    seen = apply.review(conn, ctx, "g:1")
+    apply.approve(conn, ctx, "g:1", seen["code"])
+    new = tailor.out_dir("g:1") / "Jordan_Rivera_Resume.pdf"
+    new.write_text("another")
+    with pytest.raises(ValueError, match="run form open again"):
+        apply.submit(conn, ctx, "g:1")
+    assert "open again" in cli._new_file(conn, conn.execute("SELECT * FROM postings").fetchone(), {"pdf": str(new)})["note"]
+    assert tuple(conn.execute("SELECT status, approved FROM postings").fetchone()) == ("tailored", None) and page.evaluate("window.sent || 0") == 0
+    conn.execute("UPDATE postings SET status='check_first'")
+    with pytest.raises(ValueError, match="only a picked job"):
+        cli._picked(conn, "g:1")
+
+
+def test_a_page_too_long_for_a_picture_is_marked_all_the_same(conn, ctx, monkeypatch):
+    settings.save({"submit": "auto"})
+    page = filled(conn, ctx)
+    monkeypatch.setattr(type(page), "screenshot", lambda *a, **k: 1 / 0)
+    assert apply.done(conn, ctx, "g:1")["status"] == "filled" and apply.submit(conn, ctx, "g:1")["status"] == "applied"
+
+
+def test_a_newsletter_box_is_not_an_application(conn, ctx):
+    page = ctx.new_page()
+    page.set_content("<label for=a>Email address</label><input id=a><button>Submit</button>")
+    job(conn, "g:1", tab=window.tab_id(page))
+    apply.fill(conn, ctx, "g:1", {"Email address": "jordan.rivera@example.edu"})
+    out = apply.done(conn, ctx, "g:1")
+    assert out["status"] == "needs_you" and "the resume went in nowhere" in out["note"]
+
+
+def test_every_page_at_one_address_is_kept(conn, ctx):
+    page = ctx.new_page()
+    first, second = "<label for=a>Why us?</label><input id=a><label for=b>City</label><input id=b>", "<label for=a>Which team?</label><input id=a>"
+    page.set_content(first)
+    job(conn, "g:1", "filled", tab=window.tab_id(page))
+    apply.fill(conn, ctx, "g:1", {"Why us?": "The robots."})
+    page.set_content(second)
+    apply.fill(conn, ctx, "g:1", {"Which team?": "Arms"})
+    page.set_content(first)  # one page back
+    apply.fill(conn, ctx, "g:1", {"Why us?": "The arms."})
+    assert list(apply.review(conn, ctx, "g:1")["answers"].values()) == [[["Why us?", "The arms."]], [["Which team?", "Arms"]]]
 
 
 def test_submit_is_pressed_once_and_an_unclear_end_is_the_users(conn, ctx):

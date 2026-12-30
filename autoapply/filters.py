@@ -179,10 +179,11 @@ def sanitize(text):
     """(plain text, warnings). A posting is data: a line that talks to an AI is reported, never followed."""
     # unescape first: Greenhouse sometimes ships HTML entity-escaped (&lt;p&gt;)
     text, n = _INVISIBLE.subn("", html.unescape(text))
-    text = _TAG.sub("", _BLOCK_TAG.sub("\n", text))
+    text, more = _INVISIBLE.subn("", html.unescape(_TAG.sub("", _BLOCK_TAG.sub("\n", text))))  # then the text's own: "is&nbsp;required"
+    text = text.replace("\xa0", " ")
     warnings = [f"possible prompt injection: {line.strip()[:120]}"
                 for line in text.splitlines() if _INJECTION.search(line)]
-    if n:
+    if n or more:
         warnings.append("invisible characters removed")
     return text, warnings
 

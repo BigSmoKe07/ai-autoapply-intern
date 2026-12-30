@@ -4,7 +4,7 @@ from urllib.error import HTTPError
 
 import pytest
 
-from autoapply import boards, jobs, lists, settings, web
+from autoapply import apply, boards, db, forms, jobs, lists, settings, web
 from autoapply.db import Posting
 
 NOW = datetime(2026, 12, 29, 12, tzinfo=UTC)
@@ -26,12 +26,38 @@ def add(conn, st, *posts):
 
 def test_no_page_of_handshake_is_opened(conn, st, monkeypatch):
     monkeypatch.setattr(boards, "details", lambda url: pytest.fail("it asked"))
-    for link in ("https://app.joinhandshake.com/job-search/123", "https://lakeside.joinhandshake.com/jobs/5", "https://app.joinhandshake.co.uk/jobs/5"):
+    for link in ("https://app.joinhandshake.com/job-search/123", "https://lakeside.joinhandshake.com/jobs/5", "https://app.joinhandshake.co.uk/jobs/5", "https://app.joinhandshake.com?job=1", "https://app.joinhandshake.com:443/jobs/5"):
         assert "Apply Externally" in jobs.add(conn, st, [{"url": link, "company": "Acme", "title": "Software Intern"}])[0]["error"]
         assert add(conn, st, post(url=link)) == []
     conn.execute("INSERT INTO postings (id, dedup_key, source, company, title, url) VALUES ('a:2', 'k', 'list', 'Acme', 'Intern', 'https://app.joinhandshake.com/jobs/5')")
     with pytest.raises(ValueError, match="Apply Externally"):  # stored by an older version
         jobs.read(conn, None, st, "a:2")
+    conn.execute("UPDATE postings SET status='picked'")
+    with pytest.raises(ValueError, match="Apply Externally"):
+        apply.open_(conn, None, "a:2")
+
+
+def test_an_apply_link_to_handshake_is_not_followed(ctx):
+    asked = []
+    ctx.route("**/*", lambda r: (asked.append(r.request.url), r.fulfill(content_type="text/html", body="<a href='https://app.joinhandshake.com/jobs/77'>Apply now</a>")))
+    assert forms.open_form(ctx.new_page(), "https://careers.acme.example/1") is False and not any("handshake" in u for u in asked)
+
+
+def test_what_the_user_does_meanwhile_stays(conn, st):
+    """The watch asks the boards while the user works."""
+    add(conn, st, post(text=""), post("greenhouse:2", "Data Intern", url=f"{GH}4", text=""))
+
+    def ask(url):
+        c = db.connect()
+        c.execute("UPDATE postings SET status='picked' WHERE id='greenhouse:1'")
+        c.execute("UPDATE postings SET status='applied' WHERE id='greenhouse:2'")
+        c.commit()
+        return {"open": True, "text": "We use Go."} if len(asked.append(url) or asked) == 1 else {"open": False, "text": ""}
+    asked = []
+    rows = [dict(r) for r in conn.execute("SELECT * FROM postings ORDER BY id")]
+    jobs.refresh(conn, rows[:1], st, ask)
+    jobs.refresh(conn, rows[1:], st, ask)
+    assert [tuple(r) for r in conn.execute("SELECT status, description FROM postings ORDER BY id")] == [("picked", "We use Go."), ("applied", "")]
 
 
 def test_only_jobs_this_user_can_have_are_kept(conn, st):

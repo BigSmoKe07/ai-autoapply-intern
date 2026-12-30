@@ -128,6 +128,8 @@ def open_(conn, ctx, id, details=boards.details):
     r = db.row(conn, id)
     if r["status"] not in ("picked", "tailored", *OPEN):
         raise ValueError(f"{id} is {r['status']}; only a picked job is opened")
+    if boards.HANDSHAKE.search(r["url"]):
+        raise ValueError(boards.NOT_HANDSHAKE)
     if "Resume" not in tailor.files(id):
         raise ValueError(f"no resume for {id} yet; make it first")
     if details(r["url"])["open"] is False:

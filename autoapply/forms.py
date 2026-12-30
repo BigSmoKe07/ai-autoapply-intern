@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 
 from playwright.sync_api import Error, TimeoutError
 
-from autoapply import filters
+from autoapply import boards, filters
 
 ALLOWED = {"next", "continue", "save and continue", "save & continue", "create account", "sign in", "add", "add another",
            "add experience", "add education", "add license", "add skill", "add another link", "cancel",  # Oracle: these open, save or drop one entry
@@ -758,6 +758,8 @@ def open_form(page, url):
         if b.evaluate(JOB_LINK):  # opened by its address it leads to the front page
             press(page, b)
         elif href.startswith("https://"):
+        elif boards.HANDSHAKE.search(href):
+            return False
             page.goto(href, wait_until="domcontentloaded")  # a click could open another tab
         elif opens_form(page):
             press(page, b)

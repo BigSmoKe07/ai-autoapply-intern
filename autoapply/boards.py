@@ -11,7 +11,7 @@ from autoapply.http import fetch_json, location
 _HOSTS = {"boards.greenhouse.io": "greenhouse", "job-boards.greenhouse.io": "greenhouse", "jobs.lever.co": "lever", "jobs.ashbyhq.com": "ashby", "jobs.smartrecruiters.com": "smartrecruiters"}
 SEARCHED = (*_HOSTS, "myworkdayjobs.com")
 JOB_SITES = re.compile(r"^https?://([\w-]+\.)*(linkedin|indeed|glassdoor|wellfound|ycombinator|workatastartup|simplify|ziprecruiter|handshake|joinhandshake)\.(com|jobs)/", re.I)  # no form there to fill
-HANDSHAKE = re.compile(r"^https?://([\w-]+\.)*joinhandshake\.[a-z.]{2,6}(/|$)", re.I)  # its terms forbid scripts that read jobs, so no page of it is ever opened
+HANDSHAKE = re.compile(r"^https?://([\w-]+\.)*joinhandshake\.[a-z.]{2,6}(?=[/?#:]|$)", re.I)  # its terms forbid scripts that read jobs, so no page of it is ever opened
 NOT_HANDSHAKE = "Handshake forbids programs on its pages. Open the job there yourself and press Apply Externally: that link of the employer is the one to give. A job without that button is yours to apply to on Handshake"
 SHORT = "https://go.vansh.nyc/"  # one of the lists hides every employer's link behind its own
 

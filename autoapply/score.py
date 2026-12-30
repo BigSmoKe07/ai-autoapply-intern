@@ -212,9 +212,9 @@ def grade(text, pages=1, name="", role="software", posting=""):
     add("filler", "content", 4, 4 - len(empty) - bool(mixed), "; ".join(filter(None, ["Cut words that say nothing: " + ", ".join(empty) if empty else "", "US and UK spelling are mixed; use one" if mixed else ""])) + ".")
 
     # How well it fits the job
-    wanted = [(s, 1) for s in sorted(skills.find(posting))] if posting else keywords(role)
-    got = match(clean, wanted)
-    add("keywords", "fit", 10, 10 * got["share"] / 0.6, f"Often asked for {'in this posting' if posting else 'in this role'} and not on the page: {', '.join(got['missing'][:8])}. Add only the ones you have used.")
+    named = sorted(skills.find(posting))  # some postings name no tool at all
+    got = match(clean, [(s, 1) for s in named] or keywords(role))
+    add("keywords", "fit", 10, 10 * got["share"] / 0.6, f"Often asked for {'in this posting' if named else 'in this role'} and not on the page: {', '.join(got['missing'][:8])}. Add only the ones you have used.")
     listed = " ".join(x for s in doc["sections"] if s["kind"] == "skills" for x in s["lines"])
     hard, soft = skills.find(listed), sorted({m.lower() for m in w["soft"].findall(listed)})
     shown = hard & skills.find(" ".join(lines + [e["head"] for _, e in jobs]))

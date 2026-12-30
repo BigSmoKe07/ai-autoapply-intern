@@ -100,6 +100,7 @@ def test_keywords_come_from_the_role_or_from_one_posting(good):
     assert "Python" in score.grade(good, role="data")["keywords"]["have"]
     with pytest.raises(ValueError, match="no keyword list"):
         score.grade(good, role="chef")
+    assert score.grade(good, posting="We like curious people.")["keywords"] == score.grade(good)["keywords"]  # it names no tool
 
 
 @pytest.mark.parametrize("text, found", [

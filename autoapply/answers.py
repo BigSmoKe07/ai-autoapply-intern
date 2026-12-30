@@ -148,6 +148,13 @@ def learned():
     return paths.load_json(paths.home() / "learned.json") or {}
 
 
+def rests_on(question, a):
+    """The setup answers a kept answer stands beside: for a legal question all of them. Once one changes, the kept answer no longer counts."""
+    if legal.about(question):
+        return {q["id"]: a.get(q["id"]) for g in paths.data("questions.json") if g["title"] in ("Work eligibility", "Background") for q in g["questions"]}
+    return a.get(rule(question))
+
+
 def vouches(text):
     return bool(_VOUCH.search(text))
 
@@ -354,7 +361,7 @@ def known(fields, job=None, answers=None, settings=None, profile=None):
         if f["kind"] == "file" or f["value"]:
             continue
         i, options, mine = rule(f["key"]), f["options"], own.get(norm(f["key"]))
-        if mine and mine["saved"] == a.get(i) and (value := _kept(mine["answer"], f)):
+        if mine and mine["saved"] == rests_on(f["key"], a) and (value := _kept(mine["answer"], f)):
             out[f["key"]] = {"value": value, "from": "learned"}
             continue
         ranges = options and f["kind"] in _CHOICES

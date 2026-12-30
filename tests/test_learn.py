@@ -101,3 +101,24 @@ def test_another_form_in_the_tab_is_not_this_one():
     ("Yes", {"kind": "checkbox", "options": ["Yes"]}, None), ("Yes", {"kind": "radio", "options": ["Yes", "No"]}, "Yes"), ("Maybe", {"kind": "select", "options": ["Yes", "No"]}, None)])
 def test_a_kept_answer_goes_in_only_where_it_fits(answer, field, want):
     assert answers._kept(answer, field) == want
+
+
+def test_an_earlier_change_is_kept_when_the_tool_fills_in_between(conn, ctx, tab):
+    typed(tab, "#n", "2 weeks")
+    tab.wait_for_timeout(500)
+    apply.fill(conn, ctx, "g:1", {"Which team interests you?": "Data"})
+    typed(tab, "#s", "05/20/2027")
+    tab.wait_for_timeout(500)
+    apply.review(conn, ctx, "g:1")
+    assert {q for q, _, _ in changes(conn)} == {"Notice period", "Desired start date"}
+
+
+def test_a_kept_legal_answer_ends_when_the_setup_answers_change(conn, home):
+    q = {"key": "Can you work here all summer on your current visa?", "kind": "radio", "options": ["Yes", "No"], "required": True, "value": ""}
+    assert answers.known([q]) == {}
+    job(conn, "g:1", "applied")
+    conn.execute("INSERT INTO edits (id, posting_id, question, kind, was, now) VALUES (1, 'g:1', ?, 'radio', '', 'Yes')", (q["key"],))
+    learn.decide(conn, [1], True)
+    assert answers.known([q])[q["key"]] == {"value": "Yes", "from": "learned"}
+    (home / "answers.json").write_text(json.dumps({**ANSWERS, "work_any": "No"}))
+    assert answers.known([q]) == {}

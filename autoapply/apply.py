@@ -302,6 +302,7 @@ def review(conn, ctx, id):
     r, page = db.row(conn, id), _tab(conn, ctx, id)
     if r["status"] != "filled":
         raise ValueError(f"{id} is {r['status']}; only a filled form is ready to review")
+    learn.collect(conn, page, id)
     said = _note_answers(page, id)
     shown = {k: v for k, v in said.items() if k != "files"}
     held = {k: f for k, f in tailor.files(id).items() if Path(f).name in json.dumps(shown)}
@@ -332,6 +333,7 @@ def submit(conn, ctx, id, wait=25):
     sent = conn.execute("SELECT count(*) FROM postings WHERE submitted_at LIKE ?", (db.today() + "%",)).fetchone()[0]
     if sent >= st["submit_per_day"]:
         raise ValueError(f"today's limit of {st['submit_per_day']} applications is reached")
+    learn.collect(conn, page, id)
     _note_answers(page, id)
     missing = _open_ends(page, id)
     if missing:

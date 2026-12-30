@@ -62,8 +62,9 @@ def collect(conn, page, id):
         return
     clean = lambda s: filters.sanitize(str(s))[0].strip()[:300]
     now = [tuple(map(clean, q)) for q in now[:300] if isinstance(q, list) and len(q) == 3]
+    before = {p: [tuple(map(clean, q)) for q in rows] for p, rows in before.items()}
     company = db.row(conn, id)["company"]
-    conn.executemany("DELETE FROM edits WHERE posting_id=? AND question=? AND decided=0", [(id, k) for k, *_ in now])  # changed back is not changed
+    conn.executemany("DELETE FROM edits WHERE posting_id=? AND question=? AND now<>? AND decided=0", [(id, k, v) for k, v, _ in now])  # changed back is not changed
     conn.executemany("INSERT OR IGNORE INTO edits (posting_id, question, kind, was, now) VALUES (?,?,?,?,?)",
                      [(id, k, kind, was, v) for k, was, v, kind in changed(before, now) if _again(k, v, kind, company)])
     conn.commit()
@@ -85,8 +86,8 @@ def decide(conn, numbers, keep):
         raise ValueError(f"no such change: {sorted(set(numbers) - rows.keys())}; see: learn list")
     kept, saved = answers.learned(), answers.load()
     for r in (rows[n] for n in numbers):
-        if keep:  # saved: once the user changes the answer on the setup page, that one counts again
-            kept[norm(r["question"])] = {"question": r["question"], "answer": r["now"], "saved": saved.get(answers.rule(r["question"]))}
+        if keep:
+            kept[norm(r["question"])] = {"question": r["question"], "answer": r["now"], "saved": answers.rests_on(r["question"], saved)}
         conn.executemany("UPDATE edits SET decided=1 WHERE id=?", [(x["id"],) for x in rows.values() if norm(x["question"]) == norm(r["question"]) and (keep or x["now"] == r["now"])])
     if keep:
         paths.save_json(paths.private("learned.json"), kept)

@@ -1,7 +1,7 @@
 """What the user corrects in a form the tool has filled, offered as the answer for next time. Nothing is kept without their yes.
 
 The tab remembers it: once a form is done, a listener in the page writes down what the form says whenever the user changes something.
-The page itself could write there too, so what it holds is only ever shown to the user."""
+The page itself could write there too, so what it holds is only shown: to the user as their change, and in the record of what this form said. It is no answer for another form before their yes."""
 import json
 import re
 from contextlib import suppress
@@ -21,8 +21,7 @@ LISTEN = "slot => { sessionStorage.removeItem(slot); if (window.__aaKeep) return
   window.__aaKeep = e => { if (e.isTrusted) { clearTimeout(t); t = setTimeout(keep, 300); } };
   for (const on of ['input', 'change', 'click']) document.addEventListener(on, window.__aaKeep, true); }"""
 DAY = re.compile(r"\W*\b(?:MM?|DD?|YYYY)\b.*$", re.I)  # "Date (MM/DD/YYYY)"
-# true of one employer only, or a number nobody should keep
-ONCE = re.compile(r"\bhere\b|\bthis (?:office|location|site|city|area)\b|\brefer(?:red|rer|ral)?\b|\bsocial security\b|\bssn\b|\bpassport\b|\blicen[cs]e n|\bbirth ?(?:date|day)\b|\bdate of birth\b")
+ONCE = re.compile(r"\bhere\b|\bthis (?:office|location|site|city|area)\b|\brefer(?:red|rer|ral)?\b")  # true of one employer only
 
 
 def _base(id):
@@ -67,7 +66,7 @@ def _worth(question, was, answer, kind, company):
     A legal or personal answer is worth a word only when it corrects the tool's own."""
     q = norm(question)
     if (kind == "textarea" or len(answer) > 200 or re.search(r" \(\d+\)$", question) or answers.vouches(f"{question} {answer}") or answers.rule(question) == "signature"
-            or norm(DAY.sub("", question)) in (*answers.SIGNED, "date completed") or answers._HERE.search(q) or ONCE.search(q)
+            or norm(DAY.sub("", question)) in (*answers.SIGNED, "date completed") or answers._HERE.search(q) or ONCE.search(q) or answers.secret(question)
             or f" {filters.company(company)} " in f" {filters.company(question)} "):
         return False
     return bool(was) or not _setup_only(question, kind, answer, company)
@@ -92,7 +91,7 @@ def _take(conn, id, before, now):
     if at is None:
         return
     if at in said:  # the record of what was sent
-        said[at] = [[k, v] for k, v in {**dict(said[at]), **{k: v for k, v, _ in now}}.items() if v]
+        said[at] = [[k, v] for k, v in {**dict(said[at]), **{k: answers.shown(k, kind, v) for k, v, kind in now}}.items() if v]
         paths.save_json(_record(id), said)
     was = dict(before[at])
     conn.executemany("DELETE FROM edits WHERE posting_id=? AND question=? AND now<>? AND decided=0", [(id, k, v) for k, v, _ in now])  # changed back is not changed

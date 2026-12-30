@@ -37,6 +37,7 @@ An internship search is a lot of exact, dull work and a little judgement. The Py
 | The watch sends nothing and costs no search credits; a job title cannot run as a script in its notification | `watch.run`, `watch.notify` | `test_a_strong_job_is_told_once_and_without_credits`, `test_a_job_title_never_becomes_part_of_a_script` |
 | No link from a mail is opened or shown for a deadline | `deadlines` keeps words only | `test_the_page_shows_a_deadline_first_and_makes_no_link_of_a_mail` |
 | A referral is asked only of the user's own connections | `outreach.queue` | `test_a_stranger_gets_no_referral_ask` |
+| An ID number, a bank account or a birth date that the user types is neither written down nor shown to the AI | `answers.shown` wherever an answer leaves the page | `test_an_id_number_stays_on_the_page` |
 | No page of Handshake is opened | `boards.HANDSHAKE` wherever a link comes in or is followed | `test_no_page_of_handshake_is_opened` |
 | A legal question gets the user's own answer or none | `legal.py` answers only the wordings it is sure of | `test_a_legal_question_is_answered_only_in_plain_words` |
 | The AI never answers a legal or voluntary question, a consent or a signature | `answers.protected`; `apply.fill` puts in what is saved, or nothing | `test_the_ai_cannot_answer_a_legal_question_the_user_left_open` |

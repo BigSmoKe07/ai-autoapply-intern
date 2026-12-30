@@ -137,9 +137,11 @@ def test_only_what_another_form_could_ask_is_offered(question, was, worth):
     assert learn._worth(question, was, "Yes", "text", "Acme Inc.") is worth
 
 
-STEPS = """<meta charset=utf-8><form action="/thanks"><div id=one><label for=n>Notice period</label><input id=n><label for=p>Phone *</label><input id=p>
+LONG = " ".join(["We plan the lab weeks early, so tell us which days suit you best."] * 6)
+STEPS = f"""<meta charset=utf-8><form action="/thanks"><div id=one><label for=n>Notice period</label><input id=n><label for=p>Phone *</label><input id=p>
   <label><input type=radio name=u id=u>Yes</label><label><input type=radio name=u>No</label><button type=button onclick="one.hidden=true;two.hidden=false">Next</button></div>
-  <div id=two hidden><label for=s>School *</label><input id=s><label for=y>Why you?</label><textarea id=y></textarea><label for=r>Resume</label><input id=r type=file>
+  <div id=two hidden><label for=s>School *</label><input id=s><label for=y>Why you?</label><textarea id=y></textarea><label for=l>{LONG}</label><input id=l>
+  <label for=i>Social Security Number</label><input id=i><label for=r>Resume</label><input id=r type=file>
   <button type=button id=back onclick="two.hidden=true;one.hidden=false">Previous</button><button id=send>Submit application</button></div></form>"""
 
 
@@ -152,6 +154,8 @@ def test_every_page_of_a_form_counts_and_the_record_shows_what_was_sent(conn, ct
     assert apply.done(conn, ctx, "g:1")["status"] == "filled"
     tab = window.find(ctx, conn.execute("SELECT tab FROM postings").fetchone()[0])
     typed(tab, "#y", "The user's own words.")
+    typed(tab, "#l", "Fridays")
+    typed(tab, "#i", "123-45-6789")
     tab.wait_for_timeout(500)
     tab.click("#back")
     typed(tab, "#n", "2 weeks")
@@ -161,6 +165,9 @@ def test_every_page_of_a_form_counts_and_the_record_shows_what_was_sent(conn, ct
     tab.click("#send")
     tab.wait_for_url("**/thanks*")
     apply.sync(conn, ctx)
-    assert changes(conn) == [("Notice period", "", "2 weeks")]
+    assert sorted(changes(conn)) == [("Notice period", "", "2 weeks"), (LONG, "", "Fridays")]
+    learn.decide(conn, [e["n"] for e in learn.waiting(conn)], True)
+    assert answers.known([{"key": LONG, "kind": "text", "options": [], "required": False, "value": ""}])[LONG]["value"] == "Fridays"
     said = json.loads((learn._record("g:1")).read_text())
+    assert "6789" not in json.dumps(said) and "Social Security Number" in json.dumps(said)
     assert [q for rows in said.values() if isinstance(rows, list) for q in rows if q[0] in ("Why you?", "Notice period")] == [["Notice period", "2 weeks"], ["Why you?", "The user's own words."]]

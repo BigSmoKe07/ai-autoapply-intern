@@ -131,6 +131,20 @@ def _consent(q):
     return bool((_AGREE if len(q["options"]) == 1 else _VOUCH).search(" ".join([q["key"], *q["options"]])))
 
 
+_SECRET = re.compile(r"\bsocial (?:security|insurance)\b|\bssn\b|\bpassport\b|\blicen[cs]e n|\b(?:national|tax(?:payer)?|government) id|\bidentification number\b|\bidentity (?:card|number)\b"
+                     r"|\bbank account\b|\baccount number\b|\brouting number\b|\biban\b|\bbirth ?(?:date|day)\b|\bdate of birth\b|\bdob\b")
+
+
+def secret(question):
+    """An ID number, a bank account or a birth date: the user types it, and it stays on the page."""
+    return bool(_SECRET.search(norm(question)))
+
+
+def shown(question, kind, value):
+    """An answer as it may be written down or shown to an AI."""
+    return "(only on the page)" if value and kind not in ("radio", "checkbox", "buttons") and secret(question) else value
+
+
 def nameless(q):
     """A choice named by its own options, such as "YesNo": nobody knows what it asks."""
     bare = lambda s: re.sub(r"\W+", "", s).casefold()

@@ -216,6 +216,24 @@ def test_every_page_is_kept_when_each_has_the_box_for_the_resume(conn, ctx):
     assert list(apply.review(conn, ctx, "g:1")["answers"].values()) == [[["Why us?", "The robots."], pdf], [["Which team?", "Arms"], pdf]]
 
 
+def test_an_id_number_stays_on_the_page(conn, ctx, monkeypatch):
+    page = ctx.new_page()
+    page.set_content("<label for=a>Social Security Number</label><input id=a value=123-45-6789><label for=b>Date of birth</label><input id=b type=date value=2004-05-06><label for=c>City</label><input id=c value=Lakeside>")
+    job(conn, "g:1", "filled", tab=window.tab_id(page))
+    out = json.dumps([apply.fields(conn, ctx, "g:1"), apply.review(conn, ctx, "g:1")]) + apply._record("g:1").read_text()
+    assert "Lakeside" in out and "6789" not in out and "2004" not in out
+    seen = set()
+    for number in ("123-45-6789", "987-65-4321"):
+        page.fill("#a", number)
+        apply._picture(page, "g:1", "form.png")
+        seen.add((tailor.out_dir("g:1") / "form.png").read_bytes())
+    assert len(seen) == 1  # the box is painted over
+    monkeypatch.setattr(apply.workday, "step", lambda page: "Review")  # the answers stand there as text, each under its question
+    page.set_content("<p>City</p><p>Lakeside</p><p>Social Security Number</p><p>123-45-6789</p>")
+    out = json.dumps(apply.review(conn, ctx, "g:1")["answers"]["Review"])
+    assert "Lakeside" in out and "6789" not in out
+
+
 def test_submit_is_pressed_once_and_an_unclear_end_is_the_users(conn, ctx):
     settings.save({"submit": "auto"})
     page = filled(conn, ctx, after="")

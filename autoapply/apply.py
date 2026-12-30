@@ -70,10 +70,11 @@ def _note_answers(page, id):
     kept, step = paths.load_json(_record(id), {}), workday.step(page)
     at = step or page.url.split("?")[0]
     if step == "Review":  # read-only: Workday shows everything as text there
-        now = [["page", line] for line in page.evaluate("(document.querySelector('[data-automation-id=applyFlowPage]') || document.body).innerText").splitlines() if line.strip()]
+        lines = [x for x in page.evaluate("(document.querySelector('[data-automation-id=applyFlowPage]') || document.body).innerText").splitlines() if x.strip()]
+        now = [["page", answers.shown(before, "text", line)] for before, line in zip(["", *lines], lines, strict=False)]  # an answer stands under its question
     else:
         fields = forms.read(page)
-        now, here = [[q["key"], q["value"]] for q in fields if q["value"]], {q["key"] for q in fields}
+        now, here = [[q["key"], answers.shown(q["key"], q["kind"], q["value"])] for q in fields if q["value"]], {q["key"] for q in fields}
         for k, f in tailor.files(id).items():  # Greenhouse takes the box away once it has the file and shows the name
             if Path(f).name not in json.dumps(now) and page.get_by_text(Path(f).name).count():
                 now.append([k, Path(f).name])
@@ -209,7 +210,7 @@ def verify(conn, ctx, id, link="", code=""):
 
 def fields(conn, ctx, id):
     page = _tab(conn, ctx, id)
-    return {"id": id, "step": workday.step(page), "fields": [{k: v for k, v in q.items() if k != "n"} for q in forms.read(page, options=True)]}
+    return {"id": id, "step": workday.step(page), "fields": [{**{k: v for k, v in q.items() if k != "n"}, "value": answers.shown(q["key"], q["kind"], q["value"])} for q in forms.read(page, options=True)]}
 
 
 def fill(conn, ctx, id, given):
@@ -286,7 +287,7 @@ def _picture(page, id, name):
     """For the user's records. The browser refuses one of a very long page, and that must stop nothing."""
     for whole in (True, False):
         with contextlib.suppress(Exception):
-            return page.screenshot(path=str(tailor.out_dir(id) / name), full_page=whole)
+            return page.screenshot(path=str(tailor.out_dir(id) / name), full_page=whole, mask=[forms._el(page, q) for q in forms.read(page) if answers.secret(q["key"])])
 
 
 def done(conn, ctx, id):

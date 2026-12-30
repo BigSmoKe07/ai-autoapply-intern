@@ -57,11 +57,22 @@ def plist(repo, uv, hour, minute, path):
 
 
 def cron(old, repo, uv, hour, minute, path):
-    """The user's crontab with our one line replaced. hour None takes it out."""
+    """The user's crontab with our one line replaced. hour None takes it out. Cron knows neither the screen nor the password store, so the line names them."""
+    desktop = "".join(f" {k}={shlex.quote(os.environ[k])}" for k in ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS") if os.environ.get(k))
     lines = [x for x in old.splitlines() if not x.endswith(f"# {NAME}")]
     if hour is not None:
-        lines.append(f"{minute} {hour} * * * cd {shlex.quote(str(repo))} && PATH={shlex.quote(path)} {shlex.quote(uv)} run autoapply daily >/dev/null 2>&1 # {NAME}")
+        line = f"{minute} {hour} * * * cd {shlex.quote(str(repo))} && PATH={shlex.quote(path)}{desktop} {shlex.quote(uv)} run autoapply daily >/dev/null 2>&1 # {NAME}"
+        lines.append(line.replace("%", r"\%"))  # to cron a bare % ends the line
     return "\n".join(lines) + "\n" if lines else ""
+
+
+def task(repo, uv, hour, minute):
+    """PowerShell that registers the run on Windows: also on battery, and later in the day when the computer was off."""
+    q = lambda s: "'" + str(s).replace("'", "''") + "'"
+    return (f"$ErrorActionPreference='Stop'; Register-ScheduledTask -Force -TaskName {q(NAME)}"
+            f" -Action (New-ScheduledTaskAction -Execute {q(uv)} -Argument 'run autoapply daily' -WorkingDirectory {q(repo)})"
+            f" -Trigger (New-ScheduledTaskTrigger -Daily -At '{hour:02d}:{minute:02d}')"
+            " -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable) | Out-Null")
 
 
 def _call(*args, **k):
@@ -89,7 +100,7 @@ def set_(on, at="08:30"):
             _call("launchctl", "bootstrap", domain, str(target))
     elif sys.platform == "win32":
         if on:
-            _call("schtasks", "/Create", "/F", "/SC", "DAILY", "/ST", f"{hour:02d}:{minute:02d}", "/TN", NAME, "/TR", f'"{uv}" run --directory "{repo}" autoapply daily')
+            _call("powershell", "-NoProfile", "-Command", task(repo, uv, hour, minute))
         else:
             subprocess.run(["schtasks", "/Delete", "/F", "/TN", NAME], capture_output=True)
     else:

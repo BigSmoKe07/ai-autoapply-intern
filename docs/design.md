@@ -60,4 +60,5 @@ A server on 127.0.0.1 with a random port and a random key in the link. It checks
 
 - LinkedIn has no official way to send invites or messages. The calls in `linkedin.py` were recorded from its site and will break when it changes them.
 - The form reader knows the common systems. A new kind of field shows up in `missing`, and the job is left to the user.
+- On Linux the daily run opens its window on the desktop where it was turned on. When that changes, turn it on again.
 - Work permission filters read English postings and know the US rules only.

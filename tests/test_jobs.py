@@ -96,6 +96,15 @@ def test_refresh_drops_closed_jobs_and_fills_in_the_text(conn, st):
     assert seen["Shut"]["status"] == "closed" and seen["Gov"]["status"] == "dropped" and "prompt injection" in seen["Acme"]["warnings"]
 
 
+def test_a_job_shown_in_the_boards_frame_is_read(conn, st, ctx):
+    pages = {"https://acme.test/jobs?gh_jid=1": "<h1>Jobs at Acme</h1><iframe src='https://job-boards.greenhouse.io/embed/job_app?for=acme&token=1'></iframe><iframe src='https://ads.test/'></iframe>",
+             "https://job-boards.greenhouse.io/embed/job_app?for=acme&token=1": "<p>U.S. citizenship is required.</p>", "https://ads.test/": "<p>Buy now</p>"}
+    ctx.route("**/*", lambda r: r.fulfill(content_type="text/html", body=pages.get(r.request.url, "")))
+    add(conn, {**st, "status": "student"}, post("list:1", url="https://acme.test/jobs?gh_jid=1", text=""))
+    got = jobs.read(conn, ctx, {**st, "status": "student"}, "list:1")
+    assert got["text"].split() == "Jobs at Acme U.S. citizenship is required.".split() and got["status"] == "dropped"
+
+
 def test_a_lists_short_link_becomes_the_employers(conn, st, monkeypatch):
     short = "https://go.vansh.nyc/2cQ"
     assert boards.real(short, lambda url: GH) == GH and boards.real(GH, lambda url: 1 / 0) == GH

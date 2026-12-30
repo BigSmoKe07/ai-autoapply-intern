@@ -210,7 +210,8 @@ def read(conn, ctx, st, id):
     try:
         page.goto(r["url"], wait_until="domcontentloaded", timeout=45_000)
         page.wait_for_timeout(4000)
-        text, warnings = filters.sanitize(page.evaluate("document.body.innerText"))
+        shown = [page.main_frame, *(f for f in page.frames if boards.board(f.url))]  # many companies show the job in their board's frame
+        text, warnings = filters.sanitize("\n".join(f.evaluate("document.body.innerText") for f in shown))
     finally:
         page.close()
     v = filters.visa(text, st["status"])

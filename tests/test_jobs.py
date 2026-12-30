@@ -96,6 +96,14 @@ def test_refresh_drops_closed_jobs_and_fills_in_the_text(conn, st):
     assert seen["Shut"]["status"] == "closed" and seen["Gov"]["status"] == "dropped" and "prompt injection" in seen["Acme"]["warnings"]
 
 
+def test_an_error_page_is_not_stored_as_the_posting(conn, st, ctx):
+    ctx.route("**/*", lambda r: r.fulfill(status=503, content_type="text/html", body="<h1>Unexpected Downtime</h1>"))
+    add(conn, st, post("list:1", url="https://acme.test/jobs/1", text=""))
+    with pytest.raises(ValueError, match="503"):
+        jobs.read(conn, ctx, st, "list:1")
+    assert not conn.execute("SELECT description FROM postings").fetchone()[0]
+
+
 def test_a_job_shown_in_the_boards_frame_is_read(conn, st, ctx):
     pages = {"https://acme.test/jobs?gh_jid=1": "<h1>Jobs at Acme</h1><iframe src='https://job-boards.greenhouse.io/embed/job_app?for=acme&token=1'></iframe><iframe src='https://ads.test/'></iframe>",
              "https://job-boards.greenhouse.io/embed/job_app?for=acme&token=1": "<p>U.S. citizenship is required.</p>", "https://ads.test/": "<p>Buy now</p>"}

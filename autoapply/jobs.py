@@ -206,10 +206,13 @@ def refresh(conn, rows, st, details=None):
 
 def read(conn, ctx, st, id):
     """The text of a job's own page, for a board that gives none. Opens only the link that is stored for the job."""
-    r, page = row(conn, id), ctx.new_page()
+    r, page, codes = row(conn, id), ctx.new_page(), []
+    page.on("response", lambda x: codes.append(x.status) if x.request.is_navigation_request() and x.frame == page.main_frame else None)
     try:
         page.goto(r["url"], wait_until="domcontentloaded", timeout=45_000)
         page.wait_for_timeout(4000)
+        if codes and codes[-1] >= 400:  # the last one, because a browser check answers 403 first and then lets the page through
+            raise ValueError(f"the page answers {codes[-1]}, so there is no posting to read; leave the job for another day")
         shown = [page.main_frame, *(f for f in page.frames if boards.board(f.url))]  # many companies show the job in their board's frame
         text, warnings = filters.sanitize("\n".join(f.evaluate("document.body.innerText") for f in shown))
     finally:

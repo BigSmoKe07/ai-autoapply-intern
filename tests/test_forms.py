@@ -47,6 +47,35 @@ def test_a_picked_list_answer_can_be_read_and_changed(form):
         assert {q["key"]: q["value"] for q in forms.read(form)}["School"] == name
 
 
+LEVER = """<li class=application-question><label><div class=application-label>Current location<span>✱</span></div>
+    <input class=location-input id=place required><input type=hidden id=selected-location>
+    <div id=drop style="display:none"><p id=none>No location found</p><div id=found></div></div></label></li>
+  <li class=application-question><div class=application-label>College you attend:<span>✱</span></div>
+    <span class=select2-selection role=combobox aria-labelledby=u tabindex=0 onclick="list.hidden=false"><span id=u><span class=select2-selection__placeholder>Select a university</span></span></span>
+    <div id=list class=select2-container--open hidden><p class=select2-results__option aria-selected=false>Lakeside University</p></div></li>
+  <label>Email <input></label>
+  <script>
+    const box = document.getElementById('place'), picked = document.getElementById('selected-location');
+    box.oninput = () => { drop.style.display = 'block'; };
+    box.onkeydown = () => setTimeout(() => { found.innerHTML = /^lakeside, o/i.test(box.value) ? '<div class=dropdown-location>Lakeside, OH, USA</div>' : ''; none.hidden = !!found.innerHTML; }, 100);
+    box.onblur = () => { if (drop.style.display !== 'none') { drop.style.display = 'none'; found.innerHTML = box.value = picked.value = ''; } };
+    found.onmousedown = e => { drop.style.display = 'none'; box.value = e.target.textContent; picked.value = '{}'; found.innerHTML = ''; };
+    list.onclick = e => { u.textContent = e.target.textContent; list.hidden = true; };
+  </script>"""
+
+
+def test_lever_place_and_college(browser):
+    page = browser.new_page()
+    page.set_content(LEVER)
+    assert [(q["key"], q["kind"], q["required"]) for q in forms.read(page)] == [("Current location", "combobox", True), ("College you attend:", "select2", True), ("Email", "text", False)]
+    page.fill("#place", "Lakeside, Ohio")  # typed, but not picked: Lever empties it when the user moves on
+    assert "Current location" in forms.missing(page)
+    got = forms.fill(page, {"Current location": "Lakeside, Ohio", "College you attend:": "Lakeside University", "Email": "x"})
+    assert got["failed"] == {} and got["missing"] == [] and got["chose"] == {"Current location": "Lakeside, OH, USA"}
+    assert [q["value"] for q in forms.read(page)] == ["Lakeside, OH, USA", "Lakeside University", "x"]
+    assert "Current location" in forms.fill(page, {"Current location": "Nowhere"})["failed"] and forms.missing(page) == ["Current location"]
+
+
 def test_wrong_option_is_reported_not_guessed(form):
     got = forms.fill(form, {"Country": "France", "School": "MIT"})
     assert set(got["failed"]) == {"Country", "School"}

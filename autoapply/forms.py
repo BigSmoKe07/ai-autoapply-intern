@@ -24,7 +24,7 @@ PASSES = 3
 # Workday shows picked items as options too; those are not choices
 NOT = ":not(.select2-selection__choice):not(.select2-results__message):not(.loading-results):not(.select2-results__option--load-more):visible"  # "No results found", "Searching…"
 OPTION = (f'[role=option]:not([data-automation-id="selectedItemList"] *){NOT}, '
-          f".select2-container--open .select2-results__option[aria-selected]{NOT}")
+          f".select2-container--open .select2-results__option[aria-selected]{NOT}, .dropdown-location:visible")  # the last one is Lever's place box
 
 
 class Refused(Exception):
@@ -54,7 +54,7 @@ READ = r"""() => {
   const byId = (ids, e) => (ids || '').split(/\s+/).map(i => T(i && e.getRootNode().getElementById(i))).filter(Boolean).join(' ');
   const near = e => {  // label text that is not tied to the control: Lever, Ashby
     const box = e.closest('.application-question, [class*=fieldEntry], [class*=question], [data-automation-id^=formField]');
-    return box ? T(box.querySelector('label, legend, .application-label, [class*=label], [class*=title]')) : '';
+    return box ? T(box.querySelector('.application-label') || box.querySelector('label, legend, [class*=label], [class*=title]')) : '';
   };
   const own = e => T(e.labels && e.labels[0]) || byId(e.getAttribute('aria-labelledby'), e) || e.getAttribute('aria-label') || '';
   const must = e => {  // Ashby marks a required question only by the label's class
@@ -114,8 +114,9 @@ READ = r"""() => {
       const l = document.getElementById(e.getAttribute('aria-labelledby')), c = l && l.cloneNode(true);
       if (!c || !shown(e)) continue;
       c.querySelectorAll('[aria-hidden=true]').forEach(x => x.remove());
-      if (!T(c) || TRAP.test(T(c))) continue;
-      e.dataset.aa = push(T(c), 'select2', {value: e.querySelector('.select2-selection__placeholder') ? '' : T(e)}, e.getAttribute('aria-required') === 'true').n;
+      const raw = e.contains(l) ? near(e) : T(c);  // Lever names the box by its own choice
+      if (!raw || TRAP.test(raw)) continue;
+      e.dataset.aa = push(raw, 'select2', {value: e.querySelector('.select2-selection__placeholder') ? '' : T(e)}, e.getAttribute('aria-required') === 'true').n;
       continue;
     }
     if (tag === 'BUTTON') {
@@ -168,10 +169,11 @@ READ = r"""() => {
     }
     const day = e.id.match(/^(.*)-dateSection(Month|Day|Year)-input$/);
     const multi = e.closest('[data-automation-id="multiSelectContainer"]');
-    let raw = (day || multi) && near(e) || own(e) || near(e) ||  // Gender and Race on SmartRecruiters are named only by their hint
+    const place = e.matches('.location-input') && document.getElementById('selected-location');  // Lever empties this box unless a place is picked from its list
+    let raw = (day || multi || place) && near(e) || own(e) || near(e) ||  // Gender and Race on SmartRecruiters are named only by their hint
               (e.getAttribute('role') === 'combobox' && !/^(search|select|type|start|choose|pick)/i.test(e.placeholder) ? e.placeholder : '');
     if (tag === 'SELECT' && !own(e) && raw && /^(month|year|day)\b/i.test(T(e.options[0]))) raw = clean(raw) + ' ' + T(e.options[0]).replace(/\W+$/, '') + (star(raw) ? ' *' : '');
-    const combo = e.getAttribute('role') === 'combobox' || e.getAttribute('aria-autocomplete') === 'list';
+    const combo = place || e.getAttribute('role') === 'combobox' || e.getAttribute('aria-autocomplete') === 'list';
     const control = combo && e.closest('[class*=control]'), one = control && control.querySelector('[class*=single-value], [class*=singleValue]');
     // Workday's real date inputs are a fraction of a pixel wide, under a drawn copy; React lists make theirs see-through once something is picked
     if (!raw || TRAP.test(raw) || !shown(day ? e.closest('[data-automation-id^=formField]') || e : e) && !shown(one)) continue;
@@ -188,7 +190,7 @@ READ = r"""() => {
       continue;
     }
     const kind = combo ? 'combobox' : tag === 'SELECT' ? 'select' : tag === 'TEXTAREA' ? 'textarea' : 'text';
-    let value = e.value;
+    let value = place && !place.value ? '' : e.value;
     if (control && !value) value = T(one || control.querySelector('[class*=multi-value]'));
     if (kind === 'select') value = e.selectedIndex > 0 ? T(e.options[e.selectedIndex]) : '';
     const picker = kind === 'text' && /pick.*date|date.*pick|input-date|mm.dd.yyyy/i.test(e.placeholder + ' ' + e.className);

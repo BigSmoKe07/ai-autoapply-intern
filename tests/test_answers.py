@@ -161,6 +161,11 @@ def test_a_yes_counts_only_inside_the_saved_dates(dates, fits):  # June 1 to Aug
     assert ask(label, YN, end="") == ("Yes" if dates in ("24/7", "the marketing team") else None)
 
 
+def test_a_question_that_asks_for_several_things_is_not_half_answered():
+    assert ask("What is your current year in school, area of study, and expected graduation month and year?") is None and ask("Major and GPA") is None
+    assert ask("What is your expected month and year of graduation?") == "May 2029"
+
+
 def test_dates_addresses_and_sources_as_the_form_wants_them():
     assert ask("What is your expected graduation date (MM/YYYY)?") == "05/2029" and ask("Start date (MM/DD/YYYY)") == "06/01/2027"
     assert ask("Earliest start date", ["YYYY-MM-DD"], "text") == "2027-06-01" and ask("Graduation date", ["YYYY-MM"], "text") == "2029-05"

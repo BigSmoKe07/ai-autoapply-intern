@@ -110,12 +110,17 @@ RULES = [(i, re.compile(a), re.compile(b) if b else None) for i, a, b in (
 )]
 
 
+_STUDIES = [re.compile(p) for p in (r"\bgpa\b|grade point", r"\bmajor\b|(?:field|area|course) of study", r"graduat", r"year (?:in|of) (?:school|college|university|study)|class standing")]
+
+
 def rule(label):
     """The id of the known question this label asks, or None."""
     t = norm(re.sub(r" \(\d+\)$| \(?\bMM/(?:DD/)?YYYY\b\)?", "", label, flags=re.I))
     if not t or _DETAIL.search(t):
         return None
-    return next((i for i, a, b in RULES if a.search(t) and not (b and b.search(t))), None) or None
+    i = next((i for i, a, b in RULES if a.search(t) and not (b and b.search(t))), None) or None
+    # "your year in school, area of study and graduation date": one of them alone is no answer
+    return None if i in ("standing", "grad", "major", "gpa") and sum(bool(p.search(t)) for p in _STUDIES) > 1 else i
 
 
 def _consent(q):

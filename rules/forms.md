@@ -1,0 +1,34 @@
+# Filling a form
+
+`aa form open '<id>'` opens the tab and fills what the setup answers settle. It returns `filled`, `left` (questions for you, with their options) and `missing` (required and still empty).
+
+## The loop
+
+1. Check `filled`: is each answer right for this wording of the question? Correct it with the next step if not.
+2. Write `private/tmp/answers.json`: `{"<key exactly as given>": "<answer>"}`. A list for several boxes, `true` for one box, one of `options` for a list. For a nested Workday list: `"Career Websites > Corporate Website"`; answer with the heading alone to see what is under it.
+3. `aa form fill '<id>' --file private/tmp/answers.json`. `chose` lists every pick that is not word for word yours: check it. `failed` says why something did not go in. Run it again with only what is open; an answer can bring up a new question.
+4. More pages: `aa form next '<id>'`, then the same again. On Workday, stop at Review.
+5. `aa form done '<id>'` checks everything and marks the job `filled` or `needs_you`.
+
+To read the page again use `aa form fields '<id>'`. `form open` loads it anew and loses the answers. The resume and the letter attach themselves; when `left` or `filled` shows a place for a letter, build it before you fill that page. A letter that goes in a text box is an answer like any other.
+
+## Answers
+
+- Setup answers are used as they are. A question they do not settle: the profile, the user's stories, or common sense for harmless ones (phone type: Mobile).
+- "How did you hear about us": the company's website, or a job board. Never a person, a fair or an event the user did not name.
+- Dates as the form shows them. When a day is demanded and unknown: the 1st.
+- Consent to texts or marketing: the setup answer, else No.
+- Terms, privacy and accuracy boxes: only when `terms_boxes` is on. A typed signature: only when `signature` is on. Else they wait for the user.
+- A required question with no answer in the user's files: leave it empty. `form done` then says what is missing. When it would come up again: `aa ask add "<question>"`.
+- Never tick a statement that is false, such as "I did not use AI".
+- A rule that shuts the user out, or that they should weigh: `aa mark '<id>' check_first --note "<the rule>"` and leave the tab open.
+
+## When it stops
+
+| It says | Do |
+|---|---|
+| no form found, may need a sign-in | leave it; the user signs in and runs /apply again |
+| Workday wants the account confirmed by email | find the newest mail from that employer's Workday, then `aa form verify '<id>' --url '<the link>'`. No access to mail: tell the user |
+| a SuccessFactors sign-up page | `aa form password '<id>'`; the user presses the button |
+| an account exists | the user saves its password: `uv run autoapply key set "<name it gives>"` in their own terminal |
+| a CAPTCHA | leave it for the user |

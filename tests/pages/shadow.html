@@ -1,0 +1,8 @@
+<!doctype html><title>Shadow</title>
+<oc-easy-apply><x-drop id=d1></x-drop></oc-easy-apply>
+<x-in id=n></x-in><oc-resume-upload><p>Resume</p><x-drop id=d2></x-drop></oc-resume-upload>
+<div class=ashby_fieldEntry><label class="_heading _required_x">Can you relocate?</label><div><button type=button onclick="this.className='active'">Yes</button><button type=button>No</button></div></div>
+<script>
+n.attachShadow({mode:'open'}).innerHTML='<label for=f>First name*</label><input id=f>';
+for(const d of [d1,d2])d.attachShadow({mode:'open'}).innerHTML='<label for=u>Choose a file or drop it here</label><input id=u type=file>';
+</script>

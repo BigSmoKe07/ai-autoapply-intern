@@ -1,0 +1,246 @@
+import json
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+from autoapply import __main__ as cli
+from autoapply import apply, forms, keys, page, settings, tailor, window
+
+PAGES = (Path(__file__).parent / "pages").as_uri()
+NOW = datetime(2026, 12, 24, 9)
+OPEN = lambda url: {"open": True}
+FORM = """<form onsubmit="window.sent=(window.sent||0)+1;event.preventDefault();AFTER"><label for=a>First name *</label><input id=a>
+  <label for=b>Why us? *</label><textarea id=b></textarea>EXTRA<button>Submit application</button></form>"""
+THANKS = "document.body.innerHTML='<h1>Thank you for applying!</h1>'"
+
+
+def job(conn, id, status="tailored", url=PAGES + "/form.html", tab=None, filled_at=None):
+    conn.execute("INSERT INTO postings (id, dedup_key, source, company, title, url, status, tab, filled_at) VALUES (?,?,'list','Acme','ML Intern',?,?,?,?)", (id, id, url, status, tab, filled_at))
+    conn.commit()
+    (tailor.out_dir(id) / "Jordan_Rivera_Resume.pdf").write_text("x")
+
+
+def filled(conn, ctx, id="g:1", after=THANKS, extra=""):
+    """A job whose form is filled and waits in its tab."""
+    page = ctx.new_page()
+    page.set_content(FORM.replace("AFTER", after).replace("EXTRA", extra))
+    job(conn, id, "filled", tab=window.tab_id(page))
+    apply.fill(conn, ctx, id, {"First name": "Jordan", "Why us?": "The robots."})
+    return page
+
+
+def status(conn, id="g:1"):
+    return conn.execute("SELECT status FROM postings WHERE id=?", (id,)).fetchone()[0]
+
+
+def test_open_fill_done(conn, ctx):
+    job(conn, "g:1")
+    got = apply.open_(conn, ctx, "g:1", OPEN)
+    assert got["status"] == "open" and got["filled"]["First Name"] == "Jordan" and got["filled"]["Country"] == "United States"
+    assert got["filled"]["Race"] == "White"  # this question showed up only after another answer
+    left = {q["key"]: q for q in got["left"]}
+    assert "Why us?" in left and "I have read the terms" in left and "Austin" not in left
+    out = apply.done(conn, ctx, "g:1")
+    assert out["status"] == "needs_you" and "Why us?" in out["note"] and "First Name" not in out["note"]
+    page = window.find(ctx, conn.execute("SELECT tab FROM postings").fetchone()[0])
+    assert page.evaluate("window.sent || 0") == 0
+    apply.fill(conn, ctx, "g:1", {"Need a visa?": "No", "I have read the terms": True, "Why us?": "x", "School": "State University of Lakeside North"})
+    assert apply.done(conn, ctx, "g:1")["status"] == "filled"
+    kept = json.loads((tailor.out_dir("g:1") / "answers.json").read_text())
+    assert ["Why us?", "x"] in next(iter(kept.values())) and (tailor.out_dir("g:1") / "form.png").exists()
+
+
+def test_open_refuses_a_job_without_a_resume_and_marks_closed_ones(conn, ctx):
+    job(conn, "g:1", "picked")
+    (tailor.out_dir("g:1") / "Jordan_Rivera_Resume.pdf").unlink()
+    job(conn, "g:2")
+    job(conn, "g:3", "applied")
+    with pytest.raises(ValueError, match="no resume"):
+        apply.open_(conn, ctx, "g:1", OPEN)
+    with pytest.raises(ValueError, match="applied"):
+        apply.open_(conn, ctx, "g:3", OPEN)
+    assert apply.open_(conn, ctx, "g:2", lambda u: {"open": False})["status"] == "closed" and ctx.pages == []
+
+
+def test_by_default_only_the_user_submits(conn, ctx):
+    page = filled(conn, ctx)
+    with pytest.raises(ValueError, match="you press Submit yourself"):
+        apply.submit(conn, ctx, "g:1")
+    assert page.evaluate("window.sent || 0") == 0 and status(conn) == "filled"
+
+
+def test_submit_needs_a_yes_to_exactly_these_answers(conn, ctx):
+    settings.save({"submit": "ask"})
+    page = filled(conn, ctx)
+    with pytest.raises(ValueError, match="not approved"):
+        apply.submit(conn, ctx, "g:1")
+    with pytest.raises(ValueError, match="not the ones that were reviewed"):
+        apply.approve(conn, ctx, "g:1", "wrong")
+    seen = apply.review(conn, ctx, "g:1")
+    assert ["Why us?", "The robots."] in next(iter(seen["answers"].values()))
+    apply.approve(conn, ctx, "g:1", seen["code"])
+    page.fill("#b", "Something else.")  # changed after the yes
+    with pytest.raises(ValueError, match="not approved, or the answers changed"):
+        apply.submit(conn, ctx, "g:1")
+    apply.approve(conn, ctx, "g:1", apply.review(conn, ctx, "g:1")["code"])
+    apply.fill(conn, ctx, "g:1", {"Why us?": "Third text."})  # a new answer takes the yes back
+    with pytest.raises(ValueError, match="not approved"):
+        apply.submit(conn, ctx, "g:1")
+    assert page.evaluate("window.sent || 0") == 0
+    apply.approve(conn, ctx, "g:1", apply.review(conn, ctx, "g:1")["code"])
+    assert apply.submit(conn, ctx, "g:1")["status"] == "applied" and page.evaluate("window.sent") == 1
+    assert (tailor.out_dir("g:1") / "confirmation.png").exists()
+
+
+def test_submit_is_pressed_once_and_an_unclear_end_is_the_users(conn, ctx):
+    settings.save({"submit": "auto"})
+    page = filled(conn, ctx, after="")
+    out = apply.submit(conn, ctx, "g:1", wait=1)
+    assert out["status"] == "check_first" and "no confirmation" in out["note"] and page.evaluate("window.sent") == 1
+    conn.execute("UPDATE postings SET status='filled'")
+    with pytest.raises(ValueError, match="already pressed"):
+        apply.submit(conn, ctx, "g:1", wait=1)
+    assert page.evaluate("window.sent") == 1
+
+
+@pytest.mark.parametrize("extra, why", [
+    ("<label for=c>Phone *</label><input id=c>", "Phone"),
+    ('<iframe title="reCAPTCHA" src="https://www.google.test/recaptcha/api2/anchor" width=304 height=78></iframe>', "CAPTCHA"),
+    ("<button>Submit application</button>", "not clear which button")])
+def test_submit_stops_before_the_click(conn, ctx, extra, why):
+    settings.save({"submit": "auto"})
+    page = filled(conn, ctx, extra=extra)
+    out = apply.submit(conn, ctx, "g:1")
+    assert out["status"] == "needs_you" and why in out["note"] and page.evaluate("window.sent || 0") == 0
+
+
+def test_submit_holds_to_the_daily_limit(conn, ctx):
+    settings.save({"submit": "auto", "submit_per_day": 1})
+    filled(conn, ctx, "g:1")
+    second = filled(conn, ctx, "g:2")
+    assert apply.submit(conn, ctx, "g:1")["status"] == "applied"
+    with pytest.raises(ValueError, match="limit of 1"):
+        apply.submit(conn, ctx, "g:2")
+    assert second.evaluate("window.sent || 0") == 0
+
+
+def test_sync(conn, ctx):
+    def tab(html):
+        p = ctx.new_page()
+        p.set_content(html)
+        return window.tab_id(p)
+    day = NOW.isoformat()
+    job(conn, "sent", "filled", tab=tab("<h1>Thank you for applying!</h1>"), filled_at=day)
+    job(conn, "trap", "filled", tab=tab("<p>Thank you for applying. Fill this in:</p><label>Name<input></label>"), filled_at=day)
+    job(conn, "gone", "filled", tab="nope", filled_at=day)
+    job(conn, "old", "needs_you", tab=tab("<label>Name<input></label>"), filled_at="2026-12-20T09:00")
+    job(conn, "shut", "filled", tab="nope", filled_at="2026-12-20T09:00")  # a closed tab waits longer: it may have been submitted
+    job(conn, "text", "check_first", tab=tab("<p>Every application received by Jan 5 is reviewed.</p>"), filled_at=day)
+    job(conn, "cut", "tailored", tab=tab("<label>Name<input></label>"))
+    job(conn, "died", "submitting", tab=tab("<label>Name<input></label>"), filled_at=day)  # the run stopped after the click
+    ctx.route("https://acme.wd5.myworkdayjobs.com/**", lambda r: r.fulfill(content_type="text/html", body="<h1>Start Your Application</h1>"))
+    for id, was, path in (("lost", "needs_you", "/x/job/A/B_R1/apply"), ("home", "filled", "/x/job/A/B_R1")):
+        p = ctx.new_page()
+        p.goto("https://acme.wd5.myworkdayjobs.com" + path)
+        job(conn, id, was, tab=window.tab_id(p), filled_at=day)
+    got = {k: [r["id"] for r in v] for k, v in apply.sync(conn, ctx, NOW).items()}
+    assert got == {"applied": ["sent"], "expired": ["old"], "gone": ["gone", "shut"], "open": ["trap", "text", "died", "home"], "unfinished": ["cut", "lost"]}
+    assert status(conn, "died") == "check_first" and len(ctx.pages) == 7
+
+
+def test_a_wrong_workday_password_is_tried_once_then_asked_about(conn, ctx, monkeypatch):
+    job(conn, "w:1", url="https://acme.wd5.myworkdayjobs.com/x/job/A/B_R1")
+    tries = []
+    monkeypatch.setattr(apply.workday, "open_form", lambda page, url, user, sign_in: tries.append((user, sign_in)) or "guest")
+    monkeypatch.setattr(apply, "_page", lambda page, r: {})
+    for _ in range(2):
+        assert apply.open_(conn, ctx, "w:1", OPEN)["status"] == "open"
+    assert tries == [("jordan.rivera@example.edu", True), ("jordan.rivera@example.edu", False)]
+    assert 'key set "Workday - acme"' in conn.execute("SELECT text FROM questions").fetchone()[0]
+
+
+def test_a_guest_form_at_review_is_ready_and_a_question_put_off_is_not_shown(conn, ctx, monkeypatch, capsys):
+    job(conn, "w:1")
+    apply.open_(conn, ctx, "w:1", OPEN)
+    monkeypatch.setattr(apply.workday, "step", lambda page: "Review")
+    monkeypatch.setattr(apply.workday, "is_guest", lambda page: True)
+    monkeypatch.setattr(apply.forms, "missing", lambda page, files: [])
+    out = apply.done(conn, ctx, "w:1")
+    assert out["status"] == "filled" and "submit this one first" in out["note"] and "submit this one first" in page.render(conn)
+    for action, shown in (("add", True), ("later", False), ("add", False)):
+        cli.main(["ask", action, "Which GPA?"])
+        assert ("Which GPA?" in json.loads(capsys.readouterr().out)) is shown and ("Which GPA?" in page.render(conn)) is shown
+
+
+def test_password_goes_only_into_successfactors(conn, ctx, monkeypatch):
+    asked = []
+    monkeypatch.setattr(keys, "password", lambda site: asked.append(site) or ("pw", True))
+    ctx.route("**/*", lambda r: r.fulfill(body="<input type=password id=a><input type=password id=b>", content_type="text/html"))
+    for id, url in (("ok", "https://career4.successfactors.com/career?company=Acme"), ("bad", "https://successfactors.com.evil.test/?company=Acme")):
+        p = ctx.new_page()
+        p.goto(url)
+        job(conn, id, tab=window.tab_id(p))
+    assert apply.password(conn, ctx, "ok") == {"id": "ok", "password": "made and saved"}
+    assert ctx.pages[0].evaluate("a.value + b.value") == "pwpw"
+    with pytest.raises(ValueError, match="not a SuccessFactors page"):
+        apply.password(conn, ctx, "bad")
+    assert asked == ["SuccessFactors - Acme"]
+
+
+def test_an_answer_counts_only_for_a_sent_application(conn):
+    job(conn, "g:1", "filled")
+    with pytest.raises(ValueError, match="only a job you applied to"):
+        apply.outcome(conn, "g:1", "interview")
+    apply.mark(conn, "g:1", "applied")
+    apply.outcome(conn, "g:1", "interview")
+    got = page.track(conn)
+    assert got["applied"] == 1 and got["interview"] == 1 and got["by_source"] == {"list": {"applied": 1, "interview": 1}}
+
+
+def test_page_and_export_never_run_what_a_posting_says(conn, tmp_path):
+    job(conn, "g:1", "filled")
+    job(conn, "g:2", "applied")
+    conn.execute("UPDATE postings SET title='<script>x</script>', fit=80, fit_reason='<b>r', url='javascript:alert(1)' WHERE id='g:1'")
+    apply.mark(conn, "g:2", "applied")
+    conn.execute("UPDATE postings SET company='=HYPERLINK(1)' WHERE id='g:2'")
+    conn.execute("INSERT INTO questions VALUES ('GPA?', 0, '2026-12-24')")
+    html = page.render(conn, "me")
+    assert "<script>" not in html and "<b>r" not in html and "javascript:" not in html
+    for part in ("Ready to submit", "press Submit there", "GPA?", "1 application, 1 in the last 7 days"):
+        assert part in html
+    page.export(conn, tmp_path / "a.csv")
+    assert "'=HYPERLINK(1)" in (tmp_path / "a.csv").read_text()
+
+
+def run(capsys, *args):
+    with pytest.raises(SystemExit):
+        cli.main(list(args))
+    return json.loads(capsys.readouterr().out)["error"]
+
+
+def test_cli_errors_are_one_line_of_json_and_files_stay_private(conn, capsys, tmp_path_factory):
+    outside = tmp_path_factory.mktemp("elsewhere") / "x.json"
+    outside.write_text("[]")
+    assert "unknown job id" in run(capsys, "show", "nope")
+    assert "must be in" in run(capsys, "fit", "--file", str(outside))
+    assert "unknown, not approved" in run(capsys, "message", "claim", "9")
+    assert "turned off" in run(capsys, "linkedin", "check")
+
+
+def test_the_daily_run_cannot_do_what_needs_the_user(conn, capsys, monkeypatch):
+    monkeypatch.setenv("AUTOAPPLY_UNATTENDED", "1")
+    for args in (["approve", "g:1", "x"], ["message", "approve", "1"], ["linkedin", "send", "1"], ["key", "list"], ["schedule", "off"], ["settings", "per_day=50"], ["submit", "g:1"], ["setup"]):
+        assert "needs the user" in run(capsys, *args)
+    cli.main(["settings"])
+    assert json.loads(capsys.readouterr().out)["submit"] == "me"
+
+
+def test_how_far_it_may_go_is_changed_only_on_the_setup_page(home, capsys):
+    for change in ("submit=auto", "linkedin_send=yes", "terms_boxes=yes", "signature=yes"):
+        assert "setup page" in run(capsys, "settings", "per_day=5", change)
+    assert settings.load()["submit"] == "me" and settings.load()["per_day"] == 10
+
+
+def test_forms_module_is_the_only_place_that_clicks_buttons():
+    assert forms.ALLOWED.isdisjoint({"submit", "submit application", "send"})

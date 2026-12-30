@@ -1,0 +1,18 @@
+<!doctype html><title>Form</title>
+<form id=f onsubmit="window.sent=(window.sent||0)+1;return false">
+<label for=a>First Name *</label><input id=a>
+<label for=b>Country *</label><select id=b><option>Select</option><option>Canada</option><option>United States</option></select>
+<fieldset><legend>Need a visa? *</legend><label><input type=radio name=v value=y>Yes</label><label><input type=radio name=v value=n>No</label></fieldset>
+<fieldset><legend>Hispanic or Latino?</legend><label><input type=radio name=h onclick="document.getElementById('more').hidden=false">No</label><label><input type=radio name=h>Yes</label></fieldset>
+<div id=more hidden><label for=r>Race *</label><select id=r><option>Select</option><option>Asian</option><option>White</option></select></div>
+<fieldset><legend>Seasons</legend><label><input type=checkbox>Summer 2027</label><label><input type=checkbox>Fall 2027</label></fieldset>
+<label><input type=checkbox id=t required>I have read the terms</label>
+<div class=fieldEntry><label>Work in person?</label><div><button type=button onclick="this.className='active'">Yes</button><button type=button>No</button></div></div>
+<label for=combo>School *</label><div class=control><input id=combo role=combobox oninput="show()" onfocus="show()"><span class=single-value id=sv></span></div><div id=lb></div>
+<label for=res>Resume/CV *</label><input id=res name=resume type=file>
+<label for=u>Why us? *</label><textarea id=u></textarea>
+<input id=nolabel><label for=hid>Hidden</label><input id=hid style="display:none"><label for=off style="position:absolute;left:-9999px">Website</label><input id=off style="position:absolute;left:-9999px">
+<label for=trap>Enter website. This input is for robots only, do not enter if you're human.</label><input id=trap>
+<button type=button id=add>Add another</button><button id=sub>Submit application</button><button type=button id=blank></button><button type=button id=ap>Apply</button>
+</form>
+<script>function show(){const v=combo.value.toLowerCase();lb.innerHTML='';for(const s of ['Univ of A','State University of Lakeside - North'])if(!v||s.toLowerCase().includes(v)){const d=document.createElement('div');d.setAttribute('role','option');d.textContent=s;d.onclick=()=>{sv.textContent=s;combo.value='';lb.innerHTML=''};lb.append(d)}}</script>

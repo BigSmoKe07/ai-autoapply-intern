@@ -1,0 +1,12 @@
+<!doctype html><title>Workday</title>
+<div data-automation-id=progressBarActiveStep>current step 2 of 5<br>My Experience</div>
+<h2 data-automation-id=jobTitleHeading>ML Intern</h2>
+<div data-automation-id=formField-source><label>How did you hear? *</label><div data-automation-id=multiSelectContainer><ul data-automation-id=selectedItemList role=listbox id=picked></ul><input id=src onclick="lvl(['Career Websites','Social Media'])"></div></div><div id=menu></div>
+<div data-automation-id=formField-phone><label>Country code</label><div data-automation-id=multiSelectContainer><ul data-automation-id=selectedItemList role=listbox><li role=option data-automation-id=selectedItem>United States of America (+1)</li></ul><input></div></div>
+<div data-automation-id=formField-when><label>Start date *</label><b>MM/YYYY</b><input id=x--when-dateSectionMonth-input aria-label=Month style="width:.1px;height:.2px;border:0;padding:0"><input id=x--when-dateSectionYear-input aria-label=Year style="width:.1px;height:.2px;border:0;padding:0"></div>
+<div data-automation-id=formField-state><label>State *</label><button aria-haspopup=listbox onclick="lvl(['Oregon','Ohio'],this)">Select One</button></div>
+<button data-automation-id=pageFooterNextButton id=next onclick="go()">Save and Continue</button>
+<script>
+function lvl(items,btn){menu.innerHTML='';for(const t of items){const d=document.createElement('div');d.setAttribute('role','option');d.textContent=t;d.onclick=()=>{menu.innerHTML='';if(btn){btn.textContent=t}else if(t=='Career Websites')lvl(['Corporate Website','Other']);else{picked.innerHTML='<li role=option data-automation-id=selectedItem>'+t+'</li>'}};menu.append(d)}}
+function go(){if(document.querySelector('[data-automation-id=progressBarActiveStep]').innerText.includes('Review'))window.sent=1;document.querySelector('[data-automation-id=progressBarActiveStep]').innerHTML='current step 5 of 5<br>Review';next.textContent='Submit'}
+</script>

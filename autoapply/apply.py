@@ -1,0 +1,313 @@
+"""One application at a time: open its tab, fill it, move on, and send it only when the user's setting allows that."""
+import hashlib
+import json
+import re
+from datetime import datetime, timedelta
+from urllib.parse import parse_qs, urlparse
+
+from autoapply import answers, boards, db, forms, keys, paths, profile, settings, tailor, window, workday
+
+SF_HOSTS = (".successfactors.com", ".successfactors.eu", ".sapsf.com", ".sapsf.eu")
+TAB_DAYS, GONE_DAYS = 3, 7
+OPEN = ("filled", "needs_you", "check_first")  # these jobs have a tab
+NEXT = ("next", "continue", "save and continue", "save & continue")
+VERIFY = "Workday wants the account confirmed by email"
+WHY = {"verify": VERIFY, "exists": "an account exists and the saved password does not open it", "stuck": "the sign-in page did not look as expected"}
+UNCLEAR = "Submit was pressed but no confirmation showed; look at the tab before you do anything else"
+DONE = re.compile(r"application (?:has been |was )(?:successfully )?(?:submitted|received)|(?:^|\n)\W*application (?:submitted|received)\W*(?:\n|$)|thank(?:s| you) for (?:applying|your application|submitting)"
+                  r"|we(?:'ve| have) received your application|successfully (?:submitted|applied)", re.I)
+
+
+def mark(conn, id, status, note=None):
+    db.row(conn, id)
+    conn.execute("UPDATE postings SET status=?, note=? WHERE id=?", (status, note, id))
+    if status in OPEN:  # starts the clock that expires it
+        conn.execute("UPDATE postings SET filled_at=COALESCE(filled_at, ?) WHERE id=?", (db.now(), id))
+    if status == "applied":
+        conn.execute("UPDATE postings SET applied_at=COALESCE(applied_at, ?) WHERE id=?", (db.now(), id))
+    conn.commit()
+    return {"id": id, "status": status, "note": note}
+
+
+def outcome(conn, id, what):
+    """What the company answered: interview, offer or rejected."""
+    if db.row(conn, id)["status"] != "applied":
+        raise ValueError("only a job you applied to has an answer")
+    conn.execute("UPDATE postings SET outcome=?, outcome_at=? WHERE id=?", (what, db.today(), id))
+    conn.commit()
+    return {"id": id, "outcome": what}
+
+
+def _tab(conn, ctx, id):
+    page = window.find(ctx, db.row(conn, id)["tab"])
+    if page is None:
+        raise ValueError(f"no open tab for {id}; run form open first")
+    return page
+
+
+def _record(id):
+    return tailor.out_dir(id) / "answers.json"
+
+
+def _note_answers(page, id):
+    """Keep what each page of the form says now: the user reviews it, and it stays as the record of what was sent."""
+    step = workday.step(page)
+    if step == "Review":  # read-only: Workday shows everything as text there
+        now = [["page", line] for line in page.evaluate("(document.querySelector('[data-automation-id=applyFlowPage]') || document.body).innerText").splitlines() if line.strip()]
+    else:
+        now = [[q["key"], q["value"]] for q in forms.read(page) if q["value"]]
+    kept = paths.load_json(_record(id), {})
+    kept[step or page.url.split("?")[0]] = now
+    paths.save_json(_record(id), kept)
+    return kept
+
+
+def _auto(page, r):
+    """Fill every question that a saved answer settles, and the files. Returns what is done and what is left to answer."""
+    up, filled, failed, asked = tailor.files(r["id"]), {}, {}, None
+    p, st, a = profile.load(), settings.load(), answers.load()
+    for _ in range(3):  # an answer can bring up another question
+        asked = forms.read(page, options=True)
+        known = {k: v for k, v in answers.known(asked, {"company": r["company"], "source": r["source"]}, a, st, p).items() if k not in filled and k not in failed}
+        if not known and filled:
+            break
+        got = forms.fill(page, {k: v["value"] for k, v in known.items()}, up)
+        failed |= {k: why for k, why in got["failed"].items() if k in known}
+        filled |= {k: got["chose"].get(k, v["value"]) for k, v in known.items() if k in got["filled"]}
+        if not known:
+            break
+    seen = {q["key"]: q for q in asked}
+    left = [{k: v for k, v in {**q, "options": q["options"] or seen.get(q["key"], q)["options"], "tried": failed.get(q["key"])}.items() if v not in (None, [], "") and k not in ("n", "value")}
+            for q in forms.read(page) if not q["value"] and q["kind"] != "file"]
+    _note_answers(page, r["id"])
+    return {"filled": filled, "left": left, "missing": forms.missing(page, {} if workday.step(page) else up)}
+
+
+def open_(conn, ctx, id, details=boards.details):
+    """Open the form in its own tab and fill what the saved answers settle."""
+    r = db.row(conn, id)
+    if r["status"] not in ("picked", "tailored", *OPEN):
+        raise ValueError(f"{id} is {r['status']}; only a picked job is opened")
+    if "Resume" not in tailor.files(id):
+        raise ValueError(f"no resume for {id} yet; make it first")
+    if details(r["url"])["open"] is False:
+        return mark(conn, id, "closed")
+    page = window.find(ctx, r["tab"]) or ctx.new_page()
+    # back to tailored until form done, so a run cut off here never shows an empty form as ready
+    conn.execute("UPDATE postings SET tab=?, status='tailored', note=NULL, filled_at=NULL, approved=NULL WHERE id=?", (window.tab_id(page), id))
+    conn.commit()
+    _record(id).unlink(missing_ok=True)
+    if workday.is_workday(r["url"]):
+        email = answers.load().get("email") or profile.load()["email"]
+        # while this question is open the saved password is known to be wrong: more tries could lock the account
+        ask = f"{r['company']}: you already have a Workday account there. Save its password with: uv run autoapply key set \"{workday.site(r['url'])}\""
+        got = workday.open_form(page, r["url"], email, sign_in=not conn.execute("SELECT 1 FROM questions WHERE text=?", (ask,)).fetchone())
+        if got in ("guest", "exists"):
+            conn.execute("INSERT OR IGNORE INTO questions (text, asked) VALUES (?, ?)", (ask, db.today()))
+            conn.commit()
+        if got == "closed":
+            page.close()
+            return mark(conn, id, "closed")
+        if got not in ("ok", "guest"):
+            return mark(conn, id, "needs_you", WHY[got])
+    elif not forms.open_form(page, r["url"]):
+        return mark(conn, id, "needs_you", "no form found on the page; it may need a sign-in")
+    return {"id": id, "status": "open", "url": page.url, **_page(page, r)}
+
+
+def _page(page, r):
+    """Fill the page that shows: on Workday's experience page from the resume, elsewhere from the saved answers."""
+    left, chose, step = [], {}, workday.step(page)
+    if step == "My Experience":
+        data, pdf = tailor.saved(r["id"]), tailor.files(r["id"])["Resume"]
+        if not workday.has_experience(page, data) or forms.missing(page):  # or a first try stopped halfway
+            left = workday.fill_experience(page, data, pdf, chose)
+    return {**({"step": step} if step else {}), **_auto(page, r), **({"check": chose} if chose else {}), **({"not_entered": left} if left else {})}
+
+
+def verify(conn, ctx, id, link):
+    """Open the confirmation link Workday mailed for this account, then sign in."""
+    r = db.row(conn, id)
+    if r["note"] != VERIFY:
+        raise ValueError(f"{id} is not waiting for an account confirmation")
+    if not workday.is_activation(link, r["url"]):
+        raise ValueError("not this employer's Workday confirmation link")
+    page = _tab(conn, ctx, id)
+    page.goto(link, wait_until="domcontentloaded")
+    page.wait_for_timeout(6000)
+    return open_(conn, ctx, id)
+
+
+def fields(conn, ctx, id):
+    page = _tab(conn, ctx, id)
+    return {"id": id, "step": workday.step(page), "fields": [{k: v for k, v in q.items() if k != "n"} for q in forms.read(page, options=True)]}
+
+
+def fill(conn, ctx, id, given):
+    """Put in answers: {the question exactly as listed: text, or a list for several boxes, or true for one box}."""
+    page = _tab(conn, ctx, id)
+    conn.execute("UPDATE postings SET approved=NULL WHERE id=?", (id,))
+    conn.commit()
+    out = forms.fill(page, given, {} if workday.step(page) else tailor.files(id))
+    _note_answers(page, id)
+    return {"id": id, **out}
+
+
+def password(conn, ctx, id):
+    """Type this employer's saved password into a SuccessFactors sign-up or sign-in page. The user presses the button."""
+    page = _tab(conn, ctx, id)
+    u = urlparse(page.url)
+    if u.scheme != "https" or not (u.hostname or "").endswith(SF_HOSTS):  # never type a password anywhere else
+        raise ValueError("not a SuccessFactors page")
+    company, boxes = parse_qs(u.query).get("company"), page.locator("input[type=password]:visible")
+    if not company or not boxes.count():
+        raise ValueError("no password box on this page")
+    secret, new = keys.password(f"SuccessFactors - {company[0]}")
+    try:
+        for b in boxes.all():
+            b.fill(secret)
+    except Exception as e:  # Playwright puts typed values in its messages
+        raise RuntimeError(f"the password did not go in: {type(e).__name__}") from None
+    return {"id": id, "password": "made and saved" if new else "the saved one"}
+
+
+def _next_button(page):
+    return next((b for b in page.get_by_role("button").all() if b.is_visible() and forms.label_of(b) in NEXT), None)
+
+
+def next_(conn, ctx, id):
+    """Go to the form's next page and fill what the saved answers settle there."""
+    r, page, got = db.row(conn, id), _tab(conn, ctx, id), {}
+    _note_answers(page, id)
+    if workday.step(page):
+        got = workday.advance(page)
+        if not got["moved"]:
+            return {"id": id, **got}
+    else:
+        b = _next_button(page)
+        if b is None:
+            raise ValueError("no Next button on this page")
+        forms.press(page, b)
+        page.wait_for_timeout(4000)
+    return {"id": id, **got, **({"step": "Review"} if workday.step(page) == "Review" else _page(page, r))}
+
+
+def _open_ends(page, id):
+    """Everything that keeps this form from being sent."""
+    step = workday.step(page)
+    out = forms.missing(page, {} if step else tailor.files(id))
+    if step and step != "Review":
+        out.append(f"stopped at the page {step!r}")
+    if not step and not forms.has_form(page):
+        out.append("the form is not on the page")
+    if not step and _next_button(page):
+        out.append("another page follows; run form next")
+    return out
+
+
+def done(conn, ctx, id):
+    """Mark the job filled, or needs_you when something required is open. Keeps a picture and the answers next to the resume."""
+    page = _tab(conn, ctx, id)
+    missing = _open_ends(page, id)
+    _note_answers(page, id)
+    guest = "submit this one first: you are not signed in there, so Workday drops the form after some idle time" if workday.step(page) and workday.is_guest(page) else None
+    page.screenshot(path=str(tailor.out_dir(id) / "form.png"), full_page=True)
+    return mark(conn, id, "needs_you" if missing else "filled", "; ".join(missing + [guest] * bool(guest)) or None)
+
+
+def _digest(answers_, url):
+    return hashlib.sha256(json.dumps([url, answers_], sort_keys=True).encode()).hexdigest()[:12]
+
+
+def review(conn, ctx, id):
+    """What would be sent, read from the page as it is now, with a code that stands for exactly these answers."""
+    r, page = db.row(conn, id), _tab(conn, ctx, id)
+    if r["status"] != "filled":
+        raise ValueError(f"{id} is {r['status']}; only a filled form is ready to review")
+    said = _note_answers(page, id)
+    return {"id": id, "company": r["company"], "title": r["title"], "url": r["url"], "files": tailor.files(id), "answers": said, "code": _digest(said, r["url"])}
+
+
+def approve(conn, ctx, id, code):
+    """The user has read the review and said yes to it."""
+    if review(conn, ctx, id)["code"] != code:
+        raise ValueError("the answers on the page are not the ones that were reviewed; review them again")
+    conn.execute("UPDATE postings SET approved=? WHERE id=?", (code, id))
+    conn.commit()
+    return {"id": id, "approved": True}
+
+
+def submit(conn, ctx, id, wait=25):
+    """Send one application. Refuses unless the user's setting, the form and the day's limit all allow it. Never presses twice."""
+    st, r = settings.load(), db.row(conn, id)
+    if st["submit"] == "me":
+        raise ValueError("your setting is that you press Submit yourself; the user changes that on the setup page: uv run autoapply setup")
+    if r["status"] != "filled":
+        raise ValueError(f"{id} is {r['status']}; only a filled form can be submitted")
+    if r["submitted_at"]:
+        raise ValueError(f"Submit was already pressed for this job at {r['submitted_at']}; a second time is yours to press")
+    page = _tab(conn, ctx, id)
+    if st["submit"] == "ask" and (not r["approved"] or review(conn, ctx, id)["code"] != r["approved"]):
+        raise ValueError("not approved, or the answers changed since; review it with the user and approve it first")
+    sent = conn.execute("SELECT count(*) FROM postings WHERE submitted_at LIKE ?", (db.today() + "%",)).fetchone()[0]
+    if sent >= st["submit_per_day"]:
+        raise ValueError(f"today's limit of {st['submit_per_day']} applications is reached")
+    missing = _open_ends(page, id)
+    if missing:
+        return mark(conn, id, "needs_you", "; ".join(missing))
+    if page.evaluate(forms.CAPTCHA):
+        return mark(conn, id, "needs_you", "the page has a CAPTCHA; solve it and press Submit yourself")
+    button = forms.submit_button(page)
+    if button is None:
+        return mark(conn, id, "needs_you", "it is not clear which button sends this form; press it yourself")
+    _note_answers(page, id)
+    page.screenshot(path=str(tailor.out_dir(id) / "form.png"), full_page=True)
+    # written before the click: if anything stops after it, this job is never pressed again
+    if not conn.execute("UPDATE postings SET status='submitting', submitted_at=? WHERE id=? AND status='filled'", (db.now(), id)).rowcount:
+        raise ValueError(f"{id} is being submitted already")
+    conn.commit()
+    try:
+        forms.submit(page, button)
+        for _ in range(wait):
+            page.wait_for_timeout(1000)
+            if _confirmed(page):
+                page.screenshot(path=str(tailor.out_dir(id) / "confirmation.png"), full_page=True)
+                return mark(conn, id, "applied")
+            if page.evaluate(forms.CAPTCHA):
+                return mark(conn, id, "check_first", "a CAPTCHA came up after Submit; solve it in the tab")
+        errors = page.evaluate(forms.ERRORS)
+    except Exception as e:  # the page may have closed or moved in the middle of it
+        return mark(conn, id, "check_first", f"{UNCLEAR} ({type(e).__name__})")
+    return mark(conn, id, "check_first", "; ".join([UNCLEAR, *errors]))
+
+
+def _confirmed(page):
+    return bool(DONE.search(page.evaluate("document.body ? document.body.innerText : ''"))) and not forms.has_form(page)
+
+
+def sync(conn, ctx, now=None):
+    """Read each application's tab. applied: it shows the confirmation. gone: the tab was closed, so it was either submitted or
+    dropped, and only the user knows which. unfinished: a run stopped before the form was done, or Workday dropped it."""
+    now = now or datetime.now()
+    out = {"applied": [], "expired": [], "gone": [], "open": [], "unfinished": []}
+    for r in conn.execute(f"SELECT id, company, title, url, tab, filled_at, status FROM postings WHERE status IN {(*OPEN, 'picked', 'tailored', 'submitting')}").fetchall():
+        page = window.find(ctx, r["tab"])
+        info = {k: r[k] for k in ("id", "company", "title", "url")}
+        days = TAB_DAYS if page else GONE_DAYS  # a closed tab may mean "submitted", so it waits longer for an answer
+        old = r["filled_at"] and datetime.fromisoformat(r["filled_at"]) < now - timedelta(days=days)
+        if page and _confirmed(page):
+            mark(conn, r["id"], "applied")
+            out["applied"].append(info)
+        elif r["status"] == "submitting":  # the run died between the click and its answer
+            mark(conn, r["id"], "check_first", UNCLEAR)
+            out["open" if page else "gone"].append(info)
+        elif r["status"] in ("picked", "tailored") or page and r["status"] != "check_first" and workday.dropped(page):
+            out["unfinished"].append(info)
+        elif old:
+            mark(conn, r["id"], "expired")
+            if page:
+                page.close()
+            out["expired"].append(info)
+        else:
+            out["open" if page else "gone"].append(info)
+    return out

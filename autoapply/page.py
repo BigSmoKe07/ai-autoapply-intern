@@ -77,7 +77,8 @@ def render(conn, mode="me", today=None):
     said = f"{len(done)} application{'s' if len(done) != 1 else ''}, {week} in the last 7 days. " + ", ".join(f"{n} {k}{'s' if n != 1 and k != 'rejected' else ''}" for k, n in heard.items() if n) if done else "No applications yet."
     rows = "".join(f"<tr><td>{(r['applied_at'] or '')[:10]}<td>{escape(r['company'])}<td>{escape(r['title'])}<td>{NAMES[r['outcome']]}" for r in done[:200])
     table = f"<section><h2>Applied <span>{len(done)}</span></h2><div class=wide><table><tr><th>Date<th>Company<th>Role<th>Answer{rows}</table></div></section>" if done else ""
-    shares = [(trait, v, n) for trait, values in works(conn, today).items() for v, n in values.items() if "share" in n]
+    # one value alone compares nothing
+    shares = [(trait, v, n) for trait, values in works(conn, today).items() if sum("share" in n for n in values.values()) > 1 for v, n in values.items() if "share" in n]
     if any(n["interviews"] for *_, n in shares):
         rows = "".join(f"<tr><td>{escape(trait.capitalize())}<td>{escape(v)}<td>{n['applied']}<td>{n['interviews']}<td>{n['share']}" for trait, v, n in shares)
         table += f"<section><h2>What works</h2><p class=none>Applications that have an answer or are {RIPE} days old. A difference between small numbers is often chance.</p><div class=wide><table><tr><th>What<th><th>Applied<th>Interviews<th>Share{rows}</table></div></section>"

@@ -37,9 +37,10 @@ def test_a_message_and_a_referral_count_for_their_application(conn):
 
 
 def test_the_page_shows_what_works_only_with_enough_numbers(conn):
-    for n in range(9):
-        sent(conn, n, "interview")
-    assert "What works" not in page.render(conn, today=TODAY)
-    sent(conn, 9)
+    for n in range(10):
+        sent(conn, n, "interview" if n else None)
+        sent(conn, 100 + n, fit=65) if n else None
+    assert "What works" not in page.render(conn, today=TODAY)  # ten strong ones, but only nine others to compare them with
+    sent(conn, 100, fit=65)
     html = page.render(conn, today=TODAY)
-    assert "What works" in html and "<td>Fit<td>80 and up<td>10<td>9<td>90%" in html
+    assert "<td>Fit<td>80 and up<td>10<td>9<td>90%" in html and "<td>under 70<td>10<td>0<td>0%" in html and "<td>Letter" not in html

@@ -22,6 +22,7 @@ def real(url, ask=location):
         found = ask(url) or ""
     except Exception:
         return url
+    found = re.sub("^http://", "https://", found)
     return found if found.startswith("https://") else url
 
 

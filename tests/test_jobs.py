@@ -99,7 +99,8 @@ def test_refresh_drops_closed_jobs_and_fills_in_the_text(conn, st):
 def test_a_lists_short_link_becomes_the_employers(conn, st, monkeypatch):
     short = "https://go.vansh.nyc/2cQ"
     assert boards.real(short, lambda url: GH) == GH and boards.real(GH, lambda url: 1 / 0) == GH
-    assert boards.real(short, lambda url: 1 / 0) == boards.real(short, lambda url: "http://x.test") == short
+    assert boards.real(short, lambda url: 1 / 0) == boards.real(short, lambda url: "") == short
+    assert boards.real(short, lambda url: "http://x.test?gh_jid=5") == "https://x.test?gh_jid=5"
     monkeypatch.setattr(jobs.http, "location", lambda url: GH)
     add(conn, st, post("list:1", url=short, text=""))
     asked = []

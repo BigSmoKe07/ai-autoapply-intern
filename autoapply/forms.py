@@ -71,7 +71,7 @@ READ = r"""() => {
     return '';
   };
   const above = (e, mine) => {  // a question whose title is not tied to it (Rippling, Breezy): all the text over it, small print too, up to the next question
-    for (let x = up(e), i = 0; x && i < 8; x = up(x), i++) {
+    for (let x = up(e), i = 0; x && i < 12; x = up(x), i++) {
       if (deep('input:not([type=hidden]), textarea, select, [role=combobox], [role=radio]', x).some(c => !mine.includes(c))) return '';
       const r = document.createRange(); r.setStart(x, 0); r.setEndBefore(e);
       const t = inside(r.cloneContents()).replace(/\s+/g, ' ').trim();
@@ -193,7 +193,7 @@ READ = r"""() => {
     const place = e.matches('.location-input') && document.getElementById('selected-location');  // Lever empties this box unless a place is picked from its list
     let raw = (day || multi || place) && near(e) || own(e) || near(e) ||  // Gender and Race on SmartRecruiters are named only by their hint
               (e.getAttribute('role') === 'combobox' && !/^(search|select|type|start|choose|pick)/i.test(e.placeholder) ? e.placeholder : '');
-    if (raw ? bland(raw) : e.required || e.getAttribute('aria-required') === 'true') raw = above(e, [e]) || raw;
+    if (raw ? bland(raw) : e.required || e.getAttribute('aria-required') === 'true') raw = above(e, [e]) || raw || (bland(e.placeholder || '') ? '' : e.placeholder || '');
     if (tag === 'SELECT' && !own(e) && raw && /^(month|year|day)\b/i.test(T(e.options[0]))) raw = clean(raw) + ' ' + T(e.options[0]).replace(/\W+$/, '') + (star(raw) ? ' *' : '');
     const combo = place || e.getAttribute('role') === 'combobox' || e.getAttribute('aria-autocomplete') === 'list';
     const control = combo && e.closest('[class*=control]'), one = control && control.querySelector('[class*=single-value], [class*=singleValue]');

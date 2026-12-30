@@ -9,5 +9,6 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
   $new = "open a new terminal in this folder, "
 }
 uv sync
+if ($LASTEXITCODE) { exit 1 }
 uv run autoapply doctor
 Write-Host "Next: ${new}run claude and type /setup"

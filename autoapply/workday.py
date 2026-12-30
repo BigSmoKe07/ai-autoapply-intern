@@ -1,5 +1,6 @@
 """Workday applications: account, the experience page, and moving from page to page up to Review."""
 import re
+from pathlib import Path
 from urllib.parse import urlparse
 
 from autoapply import answers, forms, keys
@@ -210,7 +211,7 @@ def fill_experience(page, resume, pdf, chose, max_skills=8):
     left = []
     with forms._no_submit(page):
         upload = page.locator('input[data-automation-id="file-upload-input-ref"]')
-        if upload.count() and pdf.rsplit("/", 1)[-1] not in _text(page):
+        if upload.count() and Path(pdf).name not in _text(page):
             upload.first.set_input_files(pdf)
             page.wait_for_timeout(5000)
         for n, x in enumerate(resume["experience"], 1):

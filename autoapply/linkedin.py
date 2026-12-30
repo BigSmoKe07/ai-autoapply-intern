@@ -182,14 +182,15 @@ def message(url, name, text):
 def accepted(conn):
     """Which invites were accepted since the last look."""
     out = []  # shortcut: two reads a person, fine for a few dozen; past that, read LinkedIn's list of new connections instead
-    for c in conn.execute("SELECT id, name, company, linkedin_url FROM contacts WHERE invite_status='sent' AND replied=0 AND linkedin_url IS NOT NULL ORDER BY id DESC").fetchall():
+    for c in conn.execute("SELECT id AS contact_id, name, company, linkedin_url, (SELECT posting_id FROM messages WHERE contact_id=contacts.id AND channel='linkedin_invite' AND status='sent') AS posting_id"
+                          " FROM contacts WHERE invite_status='sent' AND replied=0 AND linkedin_url IS NOT NULL ORDER BY id DESC").fetchall():
         time.sleep(2)
         try:
             if not is_connected(c["linkedin_url"], c["name"]):
                 continue
         except NotSent as e:  # the ones already found are not looked up again, so they must be reported now
             return {"accepted": out, "error": str(e)}
-        conn.execute("UPDATE contacts SET invite_status='accepted' WHERE id=?", (c["id"],))
+        conn.execute("UPDATE contacts SET invite_status='accepted' WHERE id=?", (c["contact_id"],))
         conn.commit()
         out.append(dict(c))
     return {"accepted": out}

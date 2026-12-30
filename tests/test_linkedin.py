@@ -205,10 +205,11 @@ def test_check_reports_those_found_before_linkedin_refused(site, run, conn):
     for n, name in enumerate(["Old Ray", "Ann Lee"]):
         o.add_contact(conn, f"C{n}", name, "Engineer", "alum", linkedin_url=LINK if n else "https://www.linkedin.com/in/old-ray")
     conn.execute("UPDATE contacts SET invite_status='sent'")
+    conn.execute("INSERT INTO messages (contact_id, posting_id, channel, kind, status) VALUES (2, 'g:1', 'linkedin_invite', 'initial', 'sent')")
     conn.commit()
     site(state="connected", fail_read=("old-ray", 429))
     out = run("check")
-    assert [c["name"] for c in out["accepted"]] == ["Ann Lee"] and "429" in out["error"]
+    assert [(c["name"], c["contact_id"], c["posting_id"]) for c in out["accepted"]] == [("Ann Lee", 2, "g:1")] and "429" in out["error"]
     assert [r[0] for r in conn.execute("SELECT invite_status FROM contacts ORDER BY id")] == ["sent", "accepted"]
 
 

@@ -24,6 +24,16 @@ def add(conn, st, *posts):
     return jobs.ingest(conn, posts, st, "2026-12-29")
 
 
+def test_no_page_of_handshake_is_opened(conn, st, monkeypatch):
+    monkeypatch.setattr(boards, "details", lambda url: pytest.fail("it asked"))
+    for link in ("https://app.joinhandshake.com/job-search/123", "https://lakeside.joinhandshake.com/jobs/5", "https://app.joinhandshake.co.uk/jobs/5"):
+        assert "Apply Externally" in jobs.add(conn, st, [{"url": link, "company": "Acme", "title": "Software Intern"}])[0]["error"]
+        assert add(conn, st, post(url=link)) == []
+    conn.execute("INSERT INTO postings (id, dedup_key, source, company, title, url) VALUES ('a:2', 'k', 'list', 'Acme', 'Intern', 'https://app.joinhandshake.com/jobs/5')")
+    with pytest.raises(ValueError, match="Apply Externally"):  # stored by an older version
+        jobs.read(conn, None, st, "a:2")
+
+
 def test_only_jobs_this_user_can_have_are_kept(conn, st):
     out = add(conn, {**st, "status": "student", "skip": ["Badcorp"]}, post(), post("greenhouse:2", "Software Engineer"), post("greenhouse:3", "Software Intern, Summer 2025"), post("greenhouse:4", "PhD Software Intern"),
               post("greenhouse:5", company="BadCorp"), post("greenhouse:6", company="Maple", place="Toronto, Canada"), post("greenhouse:7", company="Gov", text="U.S. citizenship is required."),

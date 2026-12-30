@@ -63,7 +63,7 @@ def ingest(conn, posts, st, day=None):
     for p in posts:
         try:
             season = filters.season(p.title, "", st["terms"])
-            if season == "no" or _named(p.company, st["skip"]) or filters.wrong_level(p.title, st["level"]) or filters.elsewhere(p.location, st["where"]) or not p.url.startswith("https://"):
+            if season == "no" or _named(p.company, st["skip"]) or filters.wrong_level(p.title, st["level"]) or filters.elsewhere(p.location, st["where"]) or not p.url.startswith("https://") or boards.HANDSHAKE.search(p.url):
                 continue
             text, warnings = filters.sanitize(p.description)
             v = filters.visa(text, st["status"]) if text.strip() else "flag"  # no text yet: not known
@@ -114,6 +114,9 @@ def add(conn, st, items):
         url = boards.real(str(d.get("url") or ""))
         if not url.startswith("https://"):
             out.append({"url": url, "error": "a job needs a link that starts with https://"})
+            continue
+        if boards.HANDSHAKE.search(url):
+            out.append({"url": url, "error": boards.NOT_HANDSHAKE})
             continue
         got = boards.details(url)
         if got["open"] is False:
@@ -204,7 +207,10 @@ def refresh(conn, rows, st, details=None):
 
 def read(conn, ctx, st, id):
     """The text of a job's own page, for a board that gives none. Opens only the link that is stored for the job."""
-    r, page, codes = row(conn, id), ctx.new_page(), []
+    r = row(conn, id)
+    if boards.HANDSHAKE.search(r["url"]):
+        raise ValueError(boards.NOT_HANDSHAKE)
+    page, codes = ctx.new_page(), []
     page.on("response", lambda x: codes.append(x.status) if x.request.is_navigation_request() and x.frame == page.main_frame else None)
     try:
         page.goto(r["url"], wait_until="domcontentloaded", timeout=45_000)

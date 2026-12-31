@@ -374,6 +374,7 @@ def test_cli_errors_are_one_line_of_json_and_files_stay_private(conn, capsys, tm
     assert "unknown job id" in run(capsys, "show", "nope")
     assert "must be in" in run(capsys, "fit", "--file", str(outside))
     assert "unknown, not approved" in run(capsys, "message", "claim", "9")
+    settings.save({"linkedin_send": False})
     assert "turned off" in run(capsys, "linkedin", "check")
 
 

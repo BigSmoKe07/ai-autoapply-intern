@@ -230,6 +230,7 @@ def test_a_minute_passes_between_two_and_an_email_is_not_touched(site, run, conn
 
 def test_nothing_happens_while_it_is_turned_off(site, conn):
     s = site()
+    settings.save({"linkedin_send": False})  # the user's own choice; the default is on
     for action in ("login", "check", "send"):
         with pytest.raises(ValueError, match="turned off"):
             cli._linkedin(cli.parser().parse_args(["linkedin", action, "1"]))

@@ -49,4 +49,4 @@ def test_a_bad_setting_is_refused_and_nothing_changes(home, bad, why):
 
 def test_careful_by_default():
     d = settings.defaults()
-    assert (d["submit"], d["linkedin_send"], d["terms_boxes"], d["signature"]) == ("me", False, False, False)
+    assert (d["submit"], d["linkedin_send"], d["terms_boxes"], d["signature"]) == ("me", True, False, False)

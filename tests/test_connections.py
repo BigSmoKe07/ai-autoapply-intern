@@ -53,6 +53,7 @@ def test_a_referral_ask_comes_before_the_application_and_the_user_sends_it(conn,
     connections.load(conn, export)
     c = outreach.add_contact(conn, "Acme", "Ann Lee", "Software Engineer", "connected since 2026", linkedin_url=LI + "/")
     ask = lambda **k: outreach.queue(conn, c, "g:1", "linkedin_msg", D, **{"body": "Hi Ann, would you refer me?", "kind": "referral", **k})
+    settings.save({"linkedin_send": False})  # the user's own choice; the default is on
     with pytest.raises(ValueError, match="turned off"):
         ask(kind="initial")  # any other message still needs the setting
     with pytest.raises(ValueError, match="301 characters"):

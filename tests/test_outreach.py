@@ -46,6 +46,7 @@ def test_length_limits(conn):
 def test_a_channel_that_is_off_and_a_placeholder_are_refused(conn):
     job(conn)
     c = person(conn)
+    settings.save({"linkedin_send": False})  # the user's own choice; the default is on
     with pytest.raises(ValueError, match="LinkedIn messages are turned off"):
         o.queue(conn, c, "g:1", "linkedin_invite", D)
     for text in ("Hi [name], short note.", "Hi {first}, short note.", "Hi <name>, short note."):

@@ -1,6 +1,6 @@
 import pytest
 
-from autoapply import captcha
+from autoapply import captcha, keys
 
 
 @pytest.mark.parametrize("html, found", [
@@ -53,3 +53,88 @@ def test_put_does_nothing_when_the_field_is_not_there(page):
     page.set_content("<form><input name='other'></form>")
     assert captcha.put(page, "recaptcha", "tok-123") is False
     assert page.evaluate("() => window.fired") is None
+
+
+WIDGET = ('<div class="g-recaptcha" data-sitekey="6LxTestKey12345678">'
+          '<iframe title="reCAPTCHA" src="https://www.google.test/recaptcha/api2/anchor" width=304 height=78></iframe>'
+          '<input name="g-recaptcha-response"></div>')
+
+
+def test_token_asks_for_the_right_kind_and_polls_for_the_token(monkeypatch):
+    calls = []
+    replies = iter([{"status": "ok", "taskId": 7}, {"status": "processing"},
+                    {"status": "ready", "solution": {"token": "tok-9"}}])
+
+    def poll(url, body=None, timeout=30):
+        calls.append((url, body))
+        return next(replies)
+
+    monkeypatch.setattr(keys, "get", lambda name: "k-test")
+    out = captcha.token("recaptcha", "6LxTestKey12345678", "https://x.test/apply", poll=poll, sleep=lambda s: None, seconds=30)
+    assert out == "tok-9"
+    assert calls[0] == ("https://api.2captcha.com/createTask",
+                        {"clientKey": "k-test", "task": {"type": "RecaptchaTaskProxyless",
+                                                         "websiteURL": "https://x.test/apply",
+                                                         "siteKey": "6LxTestKey12345678"}})
+    assert calls[1][1] == {"clientKey": "k-test", "taskId": 7}
+
+
+def test_token_asks_for_an_arkose_puzzle(monkeypatch):
+    calls = []
+    replies = iter([{"status": "ok", "taskId": 7}, {"status": "ready", "solution": {"token": "tok-9"}}])
+
+    def poll(url, body=None, timeout=30):
+        calls.append((url, body))
+        return next(replies)
+
+    monkeypatch.setattr(keys, "get", lambda name: "k-test")
+    captcha.token("arkose", "arkTestPub12345678", "https://x.test/apply", poll=poll, sleep=lambda s: None, seconds=30)
+    assert calls[0][1] == {"clientKey": "k-test", "task": {"type": "FunCaptchaTaskProxyless",
+                                                           "domain": "x.test",
+                                                           "publicKey": "arkTestPub12345678"}}
+
+
+def test_token_returns_none_on_a_service_error(monkeypatch):
+    monkeypatch.setattr(keys, "get", lambda name: "k-test")
+    assert captcha.token("recaptcha", "6LxTestKey12345678", "https://x.test/apply",
+                         poll=lambda url, body=None, timeout=30: {"errorId": 1, "errorCode": "BAD_KEY"},
+                         sleep=lambda s: None, seconds=30) is None
+
+
+def test_token_returns_none_with_no_key_and_makes_no_call(monkeypatch):
+    def poll(url, body=None, timeout=30):
+        raise AssertionError("the service must not be called")
+    monkeypatch.setattr(keys, "get", lambda name: None)
+    assert captcha.token("recaptcha", "6LxTestKey12345678", "https://x.test/apply", poll=poll, sleep=lambda s: None, seconds=1) is None
+
+
+def test_token_returns_none_when_the_service_never_finishes(monkeypatch):
+    monkeypatch.setattr(keys, "get", lambda name: "k-test")
+    assert captcha.token("recaptcha", "6LxTestKey12345678", "https://x.test/apply",
+                         poll=lambda url, body=None, timeout=30: {"status": "ok", "taskId": 7} if "create" in url else {"status": "processing"},
+                         sleep=lambda s: None, seconds=1) is None
+
+
+def test_solve_fills_the_form_when_the_service_answers(page, monkeypatch):
+    page.set_content(WIDGET)
+    monkeypatch.setattr(keys, "get", lambda name: "k-test")
+    monkeypatch.setattr(captcha.http, "fetch_json",
+                        lambda url, body=None, timeout=30: {"status": "ok", "taskId": 1} if "create" in url
+                        else {"status": "ready", "solution": {"token": "tok-9"}})
+    assert captcha.solve(page) is True
+    assert page.input_value("input[name='g-recaptcha-response']") == "tok-9"
+
+
+def test_solve_leaves_the_page_when_the_service_fails(page, monkeypatch):
+    page.set_content(WIDGET)
+    monkeypatch.setattr(keys, "get", lambda name: "k-test")
+    monkeypatch.setattr(captcha.http, "fetch_json",
+                        lambda url, body=None, timeout=30: {"errorId": 1, "errorCode": "BAD_KEY"})
+    assert captcha.solve(page) is False
+    assert page.input_value("input[name='g-recaptcha-response']") == ""
+
+
+def test_solve_leaves_the_page_when_there_is_no_widget(page, monkeypatch):
+    page.set_content("<form><input name='g-recaptcha-response'></form>")
+    monkeypatch.setattr(keys, "get", lambda name: "k-test")
+    assert captcha.solve(page) is False

@@ -1,4 +1,8 @@
 """A visible CAPTCHA, solved with 2Captcha when a key is saved. Any failure leaves the page for the user."""
+import time
+import urllib.parse
+
+from autoapply import http, keys
 
 # the same visible-widget rule as forms.CAPTCHA, returning kind and site key instead of a bool
 FIND = r"""() => {
@@ -26,6 +30,15 @@ FIELD = {
     "arkose": "rc-widget-resp",
 }
 
+TASK = {
+    "recaptcha": "RecaptchaTaskProxyless",
+    "hcaptcha": "HCaptchaTaskProxyless",
+    "turnstile": "TurnstileTaskProxyless",
+    "arkose": "FunCaptchaTaskProxyless",
+}
+
+API = "https://api.2captcha.com"
+
 
 def find(page):
     return page.evaluate(FIND)
@@ -38,3 +51,35 @@ def put(page, kind, token):
     loc.first.fill(token)
     loc.first.dispatch_event("change")
     return True
+
+
+def token(kind, site_key, url, poll=None, sleep=time.sleep, seconds=120):
+    poll = poll or http.fetch_json  # read at call time so tests can swap it
+    key = keys.get("twocaptcha")
+    if not key:
+        return None
+    task = {"type": TASK[kind]}
+    if kind == "arkose":
+        task.update(domain=urllib.parse.urlparse(url).netloc, publicKey=site_key)
+    else:
+        task.update(websiteURL=url, siteKey=site_key)
+    try:
+        made = poll(f"{API}/createTask", body={"clientKey": key, "task": task})
+        for _ in range(seconds // 5):
+            out = poll(f"{API}/getTaskResult", body={"clientKey": key, "taskId": made.get("taskId")})
+            if out.get("status") == "ready" and (out.get("solution") or {}).get("token"):
+                return out["solution"]["token"]
+            if out.get("errorId") or out.get("status") not in ("processing", "ready"):
+                return None  # a service error is final; retrying would only burn the wait
+            sleep(5)
+    except Exception:  # any failure leaves the page for the user
+        pass
+    return None
+
+
+def solve(page):
+    found = find(page)
+    if not found:
+        return False
+    got = token(found["kind"], found["key"], page.url)
+    return bool(got) and put(page, found["kind"], got)

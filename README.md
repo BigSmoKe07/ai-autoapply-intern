@@ -74,7 +74,7 @@ You choose on the setup page.
 
 The forms wait in a browser window of the tool's own, so sign in to job sites there. Keep it open, because closing it loses the forms. After 7 days a form nobody submitted is closed, and the today page lists it.
 
-A legal question that no saved answer settles stays open for you, and so does a CAPTCHA. The tool presses Submit at most once per job.
+A legal question that no saved answer settles stays open for you. A CAPTCHA is solved for you when a 2Captcha key is saved: `uv run autoapply key set twocaptcha`; without one it stays yours. The tool presses Submit at most once per job.
 
 ## After you applied
 
@@ -89,7 +89,7 @@ Many employers want an account before they show the form. The setup page asks wh
 - **Yes**: it signs up with your email and a new password for each site, accepts the site's terms for the account, and signs in from then on. This works on Workday, SuccessFactors, UltiPro and some Taleo sites. ADP asks for your email first and then for more; that part is built but was never seen on a real site.
 - **No**: you sign up. It signs in when you save the password: `uv run autoapply key set "<the name it gives>"`.
 
-When a site mails a code or a link, Claude takes it from your mail if you connected that, else you do. A CAPTCHA stays yours, and so does a question your answers do not settle.
+When a site mails a code or a link, Claude takes it from your mail if you connected that, else you do. A CAPTCHA is solved for you with a saved 2Captcha key, else it stays yours, and so does a question your answers do not settle.
 
 Passwords go into your system's password store. To have them in 1Password instead:
 

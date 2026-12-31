@@ -3,7 +3,7 @@ import re
 from contextlib import contextmanager, suppress
 from urllib.parse import urlparse
 
-from autoapply import answers, forms, keys, profile, settings
+from autoapply import answers, captcha, forms, keys, profile, settings
 
 PASSWORD = "input[type=password]:visible"
 BUTTON = "button:visible, input[type=submit]:visible, input[type=button]:visible, [role=button]:visible"
@@ -173,7 +173,9 @@ def _sign_up(page, r, email, secret):
         if yes:
             forms.press(page, yes)
             page.wait_for_timeout(1000)
-    left = forms.missing(page) + ["the privacy statement"] * page.evaluate(forms.UNREAD) + ["the CAPTCHA"] * page.evaluate(forms.CAPTCHA)
+    left = forms.missing(page) + ["the privacy statement"] * page.evaluate(forms.UNREAD)
+    if page.evaluate(forms.CAPTCHA) and not captcha.solve(page):
+        left.append("the CAPTCHA")
     button = _find(page, (*SIGN_UP, *ON), "input[type=password]")
     if left or button is None:
         return "stuck", "the sign-up page is filled in but for: " + ", ".join(left or ["its button"])
@@ -217,7 +219,7 @@ def _send(page, button, css=PASSWORD):
     said = next((x[:150] for x in new if TROUBLE.search(x)), None)
     if css != "[data-aa-code]" and page.evaluate(forms.CODE):
         return "code", None
-    if page.evaluate(forms.CAPTCHA):
+    if page.evaluate(forms.CAPTCHA) and not captcha.solve(page):
         return "stuck", "a CAPTCHA; solve it and press the button"
     if any(map(TAKEN.search, new)) and (still or not forms.has_form(page)):
         return "exists", None

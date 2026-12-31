@@ -39,4 +39,4 @@ To read the page again use `aa form fields '<id>'`. `form open` loads it anew an
 | an account exists | the user saves its password: `uv run autoapply key set "<name it gives>"` in their own terminal, then `aa form open '<id>'` again |
 | the data privacy statement | the user reads and accepts it in the tab |
 | a legal or personal question, a consent or a signature that no saved answer settles | leave it; the user answers it in the tab. When the setup page has that question, an answer there fills it on every form |
-| a CAPTCHA | leave it for the user |
+| a CAPTCHA | auto-solved with the saved 2Captcha key: `uv run autoapply key set twocaptcha`; without one, leave it for the user |

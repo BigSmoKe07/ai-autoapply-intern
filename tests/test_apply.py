@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from autoapply import __main__ as cli
-from autoapply import apply, db, forms, outreach, page, settings, tailor, window
+from autoapply import apply, captcha, db, forms, keys, outreach, page, settings, tailor, window
 
 PAGES = (Path(__file__).parent / "pages").as_uri()
 NOW = datetime(2026, 12, 24, 9)
@@ -254,6 +254,20 @@ def test_submit_stops_before_the_click(conn, ctx, extra, why):
     page = filled(conn, ctx, extra=extra)
     out = apply.submit(conn, ctx, "g:1")
     assert out["status"] == "needs_you" and why in out["note"] and page.evaluate("window.sent || 0") == 0
+
+
+def test_submit_keeps_going_when_the_captcha_is_solved(conn, ctx, monkeypatch):
+    settings.save({"submit": "auto"})
+    extra = ('<div class="g-recaptcha" data-sitekey="6LxTestKey12345678">'
+             '<iframe title="reCAPTCHA" src="https://www.google.test/recaptcha/api2/anchor" width=304 height=78></iframe>'
+             '<input name="g-recaptcha-response" oninput="window.fired=this.value"></div>')
+    page = filled(conn, ctx, extra=extra)
+    monkeypatch.setattr(keys, "get", lambda name: "k-test")
+    monkeypatch.setattr(captcha.http, "fetch_json",
+                        lambda url, body=None, timeout=30: {"status": "ok", "taskId": 1} if "create" in url
+                        else {"status": "ready", "solution": {"token": "tok-9"}})
+    out = apply.submit(conn, ctx, "g:1")
+    assert out["status"] == "applied" and page.evaluate("window.fired") == "tok-9"
 
 
 def test_submit_holds_to_the_daily_limit(conn, ctx):

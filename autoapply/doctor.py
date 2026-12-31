@@ -35,6 +35,8 @@ def checks():
         add("Profile", False, str(e))
     key = os.environ.get("FIRECRAWL_API_KEY") or "firecrawl" in keys.names()
     add("Web search", True, "Firecrawl with your key" if key else "Firecrawl without a key. A free one from firecrawl.dev raises the limits: uv run autoapply key set firecrawl")
+    auto = "twocaptcha" in keys.names()
+    add("CAPTCHA", True, "auto-solved with 2Captcha" if auto else "solved by hand. A key from 2captcha.com turns on auto-solve: uv run autoapply key set twocaptcha")
     if settings.load()["linkedin_send"]:
         on = "linkedin" in keys.names()
         add("LinkedIn", on, "signed in" if on else "turned on, not signed in: uv run autoapply linkedin login")

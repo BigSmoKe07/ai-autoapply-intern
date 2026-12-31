@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlparse
 
-from autoapply import accounts, answers, boards, db, forms, learn, paths, profile, settings, tailor, window, workday
+from autoapply import accounts, answers, boards, captcha, db, forms, learn, paths, profile, settings, tailor, window, workday
 
 TAB_DAYS, GONE_DAYS = 7, 14
 OPEN = ("filled", "needs_you", "check_first")  # these jobs have a tab
@@ -347,7 +347,7 @@ def submit(conn, ctx, id, wait=25):
     missing = _open_ends(page, id)
     if missing:
         return mark(conn, id, "needs_you", "; ".join(missing))
-    if page.evaluate(forms.CAPTCHA):
+    if page.evaluate(forms.CAPTCHA) and not captcha.solve(page):
         return mark(conn, id, "needs_you", "the page has a CAPTCHA; solve it and press Submit yourself")
     button = forms.submit_button(page)
     if button is None:
@@ -364,7 +364,7 @@ def submit(conn, ctx, id, wait=25):
             if _confirmed(page):
                 _picture(page, id, "confirmation.png")
                 return mark(conn, id, "applied")
-            if page.evaluate(forms.CAPTCHA):
+            if page.evaluate(forms.CAPTCHA) and not captcha.solve(page):
                 return mark(conn, id, "check_first", "a CAPTCHA came up after Submit; solve it in the tab")
         errors = page.evaluate(forms.ERRORS)
     except Exception as e:  # the page may have closed or moved in the middle of it

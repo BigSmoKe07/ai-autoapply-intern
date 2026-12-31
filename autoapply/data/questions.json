@@ -108,7 +108,7 @@
   {"id": "followups", "to": "settings", "ask": "Follow-ups when nobody answers", "type": "number", "default": 1, "help": "0, 1 or 2."},
   {"id": "followup_days", "to": "settings", "ask": "Days to wait before each follow-up", "type": "number", "default": 7},
   {"id": "emails_per_day", "to": "settings", "ask": "Most emails a day", "type": "number", "default": 10},
-  {"id": "linkedin_send", "to": "settings", "ask": "Send LinkedIn invites and messages you approve?", "type": "yesno", "default": "No", "help": "LinkedIn has no official way to do this. It uses the calls LinkedIn's own site makes, which LinkedIn's terms forbid. Your account could be restricted."},
+  {"id": "linkedin_send", "to": "settings", "ask": "Send LinkedIn invites and messages you approve?", "type": "yesno", "default": "Yes", "help": "LinkedIn has no official way to do this. It uses the calls LinkedIn's own site makes, which LinkedIn's terms forbid. Your account could be restricted."},
   {"id": "linkedin_chars", "to": "settings", "ask": "Longest LinkedIn message, in characters", "type": "number", "default": 300},
   {"id": "linkedin_per_day", "to": "settings", "ask": "Most LinkedIn invites and messages a day", "type": "number", "default": 10}
  ]},

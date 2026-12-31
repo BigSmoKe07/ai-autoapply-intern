@@ -47,6 +47,6 @@ def test_a_bad_setting_is_refused_and_nothing_changes(home, bad, why):
     assert settings.load() == before
 
 
-def test_careful_by_default():
+def test_defaults():
     d = settings.defaults()
     assert (d["submit"], d["linkedin_send"], d["terms_boxes"], d["signature"]) == ("me", True, False, False)

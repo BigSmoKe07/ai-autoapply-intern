@@ -55,6 +55,24 @@ def test_put_does_nothing_when_the_field_is_not_there(page):
     assert page.evaluate("() => window.fired") is None
 
 
+def test_put_fills_arkose_in_whatever_name_the_site_uses(page):
+    page.set_content("<input name='puzzleResponse'>")
+    assert captcha.put(page, "arkose", "tok-123") is True
+    assert page.input_value("input[name='puzzleResponse']") == "tok-123"
+
+
+def test_put_clicks_the_verify_button_when_the_site_has_one(page):
+    page.set_content("<input name='g-recaptcha-response'><button onclick='window.verified=1'>Verify</button>")
+    assert captcha.put(page, "recaptcha", "tok-123") is True
+    assert page.evaluate("() => window.verified") == 1
+
+
+def test_put_ignores_buttons_that_only_start_with_verify(page):
+    page.set_content("<input name='g-recaptcha-response'><button onclick='window.wrong=1'>Verify email</button>")
+    assert captcha.put(page, "recaptcha", "tok-123") is True
+    assert page.evaluate("() => window.wrong") is None
+
+
 WIDGET = ('<div class="g-recaptcha" data-sitekey="6LxTestKey12345678">'
           '<iframe title="reCAPTCHA" src="https://www.google.test/recaptcha/api2/anchor" width=304 height=78></iframe>'
           '<input name="g-recaptcha-response"></div>')

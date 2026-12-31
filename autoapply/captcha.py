@@ -1,4 +1,5 @@
 """A visible CAPTCHA, solved with 2Captcha when a key is saved. Any failure leaves the page for the user."""
+import re
 import time
 import urllib.parse
 
@@ -24,10 +25,10 @@ FIND = r"""() => {
 }"""
 
 FIELD = {
-    "recaptcha": "g-recaptcha-response",
-    "hcaptcha": "h-captcha-response",
-    "turnstile": "cf-turnstile-response",
-    "arkose": "rc-widget-resp",
+    "recaptcha": ("g-recaptcha-response",),
+    "hcaptcha": ("h-captcha-response",),
+    "turnstile": ("cf-turnstile-response",),
+    "arkose": ("rc-widget-resp", "puzzleResponse", "sessionResponse"),  # sites differ; the design doc lists the latter two
 }
 
 TASK = {
@@ -45,12 +46,25 @@ def find(page):
 
 
 def put(page, kind, token):
-    loc = page.locator(f"input[name='{FIELD[kind]}']")
-    if not loc.count():
-        return False
-    loc.first.fill(token)
-    loc.first.dispatch_event("change")
-    return True
+    filled = False
+    for name in FIELD[kind]:
+        loc = page.locator(f"input[name='{name}']")
+        if loc.count():
+            loc.first.fill(token)
+            loc.first.dispatch_event("change")
+            filled = True
+    if filled:
+        _verify(page)
+    return filled
+
+
+def _verify(page):
+    b = page.locator("button:visible").filter(has_text=re.compile(r"^\s*verify\s*$", re.I))
+    if b.count():
+        try:
+            b.first.click()
+        except Exception:  # a stuck button leaves the page for the user
+            pass
 
 
 def token(kind, site_key, url, poll=None, sleep=time.sleep, seconds=120):
